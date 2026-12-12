@@ -11,6 +11,7 @@ from uuid import uuid4
 from trialproof.contracts import canonical
 from trialproof.snapshot import load
 
+from .integrity import audit_records
 from .official import evaluate
 from .score import measure, paired
 
@@ -110,6 +111,7 @@ def replay(name):
     source, key = base / "public" / (split + ".sqlite"), base / "scorer" / (split + ".json")
     if digest(source) != manifest["input_sha256"] or digest(key) != manifest["key_sha256"]:
         raise ValueError("input changed")
+    audit_records(root,manifest)
     questions, _ = load(source)
     ids = manifest["ids"]
     if split == "test" and (len(ids) != 500 or set(ids) != questions.keys()):

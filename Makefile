@@ -5,17 +5,17 @@ export UV_CACHE_DIR ?= $(CURDIR)/.uv-cache
 setup:
 	@python -c 'import sys; assert sys.version_info >= (3,11)'
 	@uv --version
-	@command -v docker || command -v graph-node
+	@command -v docker && command -v bwrap && command -v curl
 	@if test -f uv.lock; then uv lock --check; else uv lock; fi
 	uv sync --frozen
-	@.venv/bin/python -c 'import os; print("Missing settings:", [k for k in ("MAX_USD","MODEL_REVISION","MODEL_API_KEY") if not os.getenv(k)])'
+	@.venv/bin/python -c 'from trialproof.local import budget; print("Local CPU model, no API keys. Cap USD", budget().remaining)'
 data:
 	$(PYTHON) -m trialproof.data "$(ARCHIVE)"
 test:
 	$(PYTHON) -m unittest discover -s tests -p 'test_*.py' -v
 integration:
 	$(PYTHON) -m tests.integration.gate
-doctor: integration
+doctor: models integration
 	$(PYTHON) -m trialproof.doctor
 replay:
 	$(PYTHON) -m trialproof.eval.report "$(RUN)"

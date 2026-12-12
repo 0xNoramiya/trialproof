@@ -18,6 +18,7 @@ from trialproof.models import server
 from trialproof.snapshot import load
 from trialproof_audit import DIGEST
 
+from .integrity import audit_records, register
 from .isolation import isolated
 from .report import digest, report
 from .run import stratified
@@ -170,9 +171,11 @@ def batch(index, split, ids, variants, arms, purpose):
             (scratch / name).rename(run)
             sub = {**manifest, "setting": setting, "batch": work.name}
             save(run / "manifest.json", sub)
+            audit_records(run,sub)
             report(run, selected, gold, run / "report")
             sub.update(status="complete", finished=now())
             save(run / "manifest.json", sub)
+            register(run)
             results[name] = run.name
             print(run, (run / "report/report.md").read_text(), flush=True)
         manifest.update(status="complete", children=results, finished=now())
