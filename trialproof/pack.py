@@ -20,7 +20,7 @@ class Pack:
 
 
 def alias(row):
-    return row["role"][0]+str(row["index"])
+    return row["role"][0] + str(row["index"])
 
 
 def serialize(rows, facts):
@@ -29,14 +29,40 @@ def serialize(rows, facts):
     raw = {alias(row): row["quote"] for row in ordered}
     links = []
     for fact in facts.values():
-        fields=fact["fields"]
-        prefix=fact["role"][0]
-        attrs={k:v for k,v in fields.items() if v and k in
-               ("unit","sample_size","time","estimate","lower","upper","count","denominator",
-                "rate","event","cycles","interval","route","polarity","thresholds","negation")}
-        links.append([prefix+str(fact["group"]),[prefix+str(i) for i in fact["positions"]],attrs])
+        fields = fact["fields"]
+        prefix = fact["role"][0]
+        attrs = {
+            k: v
+            for k, v in fields.items()
+            if v
+            and k
+            in (
+                "unit",
+                "sample_size",
+                "time",
+                "estimate",
+                "lower",
+                "upper",
+                "count",
+                "denominator",
+                "rate",
+                "category",
+                "dispersion",
+                "event",
+                "cycles",
+                "interval",
+                "route",
+                "polarity",
+                "thresholds",
+                "negation",
+            )
+        }
+        links.append(
+            [prefix + str(fact["group"]), [prefix + str(i) for i in fact["positions"]], attrs]
+        )
     import json
-    return json.dumps({"rows":raw,"bindings":links},ensure_ascii=False,separators=(",",":"))
+
+    return json.dumps({"rows": raw, "bindings": links}, ensure_ascii=False, separators=(",", ":"))
 
 
 def pack(question, sections, hits, token_count, limit, facts=None, *, full=False):
@@ -59,8 +85,8 @@ def pack(question, sections, hits, token_count, limit, facts=None, *, full=False
         for index in indices:
             rid = sources[role].row(index)
             new[rid] = all_rows[rid]
-        additions = {fid: {**fact,"role":role}} if fid else {}
-        if (additions or len(new)>len(chosen)) and fits(new, selected | additions):
+        additions = {fid: {**fact, "role": role}} if fid else {}
+        if (additions or len(new) > len(chosen)) and fits(new, selected | additions):
             chosen.update(new)
             selected.update(additions)
 

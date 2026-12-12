@@ -7,7 +7,7 @@ from hashlib import sha256
 
 from trialproof.contracts import Section, canonical, identity
 
-VERSION = "rows-2"
+VERSION = "rows-3"
 TYPES = (
     "Trial Section Row Group Observation Endpoint Timepoint Event Regimen Phase Criterion Concept"
 )
@@ -24,7 +24,7 @@ GROUP = re.compile(
 RULE = re.compile(r"^(inclusion|exclusion)\s+criteria\s*:", re.I)
 TIME = re.compile(r"^time\s*frame\s*:\s*(.*)", re.I)
 RATE = re.compile(r"(?<![\d.,])([\d,]+)\s*/\s*([\d,]+)(?:\s*\(([\d.]+)%\))?")
-NUMBER = r"-?\d+(?:\.\d+)?"
+NUMBER = r"-?(?:(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|\.\d+)"
 ESTIMATE = re.compile(
     r"^(?:estimate\s*:\s*)?("
     + NUMBER
@@ -60,7 +60,11 @@ def headings(section):
                 r"^(?:adverse events?|results?|intervention)", section.rows[local[0]].strip(), re.I
             )
         )
-        if section.name == "Eligibility" and (RULE.match(line) or i == 0 or (line.isupper() and line.endswith(":") and not raw.startswith(" "))):
+        if section.name == "Eligibility" and (
+            RULE.match(line)
+            or i == 0
+            or (line.isupper() and line.endswith(":") and not raw.startswith(" "))
+        ):
             local = [i]
         elif section.name != "Eligibility" and GROUP.match(line) and not nested_label:
             local = [i]
@@ -86,18 +90,36 @@ def bindings(section):
         if section.name == "Eligibility":
             match = RULE.match(header)
             kind = "Criterion"
-            fields.update(polarity=match[1].lower() if match else "unspecified", rule=line, negation=re.findall(r"\b(?:no|not|without|never|except|unless)\b",line,re.I), thresholds=re.findall(r"(?:[<>≤≥=]+|at least|at most)\s*[0-9.]+",line,re.I))
+            fields.update(
+                polarity=match[1].lower() if match else "unspecified",
+                rule=line,
+                negation=re.findall(r"\b(?:no|not|without|never|except|unless)\b", line, re.I),
+                thresholds=re.findall(r"(?:[<>≤≥=]+|at least|at most)\s*[0-9.]+", line, re.I),
+            )
             if i > g + 1 and re.match(r"^(except|unless|and |or |provided)", line, re.I):
                 rows.append(i - 1)
         elif section.name == "Intervention":
             kind = "Regimen"
             fields["phase"] = line
-            fields["interval"] = re.findall(r"\d+[- ]weeks?",line,re.I)
-            fields["route"] = re.findall(r"\b(?:IV|oral(?:ly)?|intravenous(?:ly)?|subcutaneous(?:ly)?)\b",line,re.I)
+            fields["interval"] = re.findall(r"\d+[- ]weeks?", line, re.I)
+            fields["route"] = re.findall(
+                r"\b(?:IV|oral(?:ly)?|intravenous(?:ly)?|subcutaneous(?:ly)?)\b", line, re.I
+            )
             fields["cycles"] = re.findall(r"\bcycles?\s+(\d+\s*(?:to|[-–])\s*\d+)", line, re.I)
         elif section.name == "Adverse Events":
             m = RATE.search(line)
             if not m:
+                total = re.fullmatch(r"(Total):\s*(\d+)", line, re.I)
+                if total:
+                    positions = tuple(sorted(set([*rows, i])))
+                    fields.update(event=total[1], count=total[2], denominator=None, rate=None)
+                    yield Binding(
+                        identity("Observation", *section.scope, g, "Observation", positions),
+                        "Observation",
+                        g,
+                        positions,
+                        fields,
+                    )
                 continue
             name = line[: m.start()].strip(" :")
             if not name and i > g + 1 and not RATE.search(section.rows[i - 1]):
@@ -108,8 +130,39 @@ def bindings(section):
             kind = "Observation"
             fields.update(event=name, count=m[1], denominator=m[2], rate=m[3])
         elif section.name == "Results":
-            inline = re.fullmatch(r"units? of measure:\s*(.*?)\s{2,}(.+)",line,re.I)
-            value = inline[2] if inline else line
+            # A unit row often contains the first estimate. Further response
+            # categories inherit that unit only inside the same numbered group.
+            unit = None
+            for k in range(i, g, -1):
+                unit_line = re.match(r"units? of measure:\s*(.+)", section.rows[k].strip(), re.I)
+                if unit_line:
+                    split = re.split(r"\s{2,}", unit_line[1], maxsplit=1)
+                    unit = split[0]
+                    rows.append(k)
+                    if k == i:
+                        if len(split) == 1:
+                            line = ""
+                        else:
+                            line = split[1]
+                    break
+            label, sep, value = line.rpartition(":")
+            # Do not turn sample size, arm title or arbitrary metadata into an outcome.
+            if not unit and sep and label.lower() != "estimate":
+                continue
+            category = label.strip() if sep and label.lower() != "estimate" else ""
+            value = value.strip()
+            paired = re.fullmatch(r"([0-9,]+)\s+([0-9.]+)%", value)
+            spread = re.fullmatch(r"(" + NUMBER + r")\s+\((" + NUMBER + r")\)", value)
+            sample = re.fullmatch(r"(\d+) participants?", value, re.I)
+            if sample:
+                # A subgroup denominator is not an outcome.
+                continue
+            if paired:
+                fields.update(count=paired[1], rate=paired[2])
+                value = paired[1]
+            if spread:
+                fields.update(dispersion=spread[2])
+                value = spread[1]
             m = ESTIMATE.fullmatch(value)
             if not m:
                 continue
@@ -118,24 +171,28 @@ def bindings(section):
             endpoint = [
                 x for x in context if not TIME.match(x) and x.lower() != "outcome measurement:"
             ]
+            if category:
+                endpoint.append(category)
+                fields["category"] = category
             times = [TIME.match(x)[1] for x in context if TIME.match(x)]
             fields.update(
                 endpoint=" ".join(endpoint),
                 time=" ".join(times),
                 estimate=m[1],
-                unit=m[2] or (inline[1] if inline else None),
+                unit=m[2] or unit,
                 lower=m[3],
                 upper=m[4],
             )
             for k in range(i - 1, g, -1):
-                unit = re.match(r"\s*unit(?:s)? of measure\s*:\s*(.+)", section.rows[k], re.I)
-                if unit and not fields["unit"]:
-                    fields["unit"] = unit[1].strip()
+                desc = section.rows[k].strip()
+                if (
+                    re.fullmatch(r"(?:mean|median)\s*\(.+\)|measure type:.+", desc, re.I)
+                    and "measure_type" not in fields
+                ):
+                    fields["measure_type"] = desc
                     rows.append(k)
                 size = re.search(
-                    r"(?:participants? analyzed|number analyzed)\s*:\s*([0-9,]+)",
-                    section.rows[k],
-                    re.I,
+                    r"(?:participants? analyzed|number analyzed)\s*:\s*([0-9,]+)", desc, re.I
                 )
                 if size and "sample_size" not in fields:
                     fields["sample_size"] = size[1]

@@ -1,23 +1,25 @@
 """Host-side run lifecycle. Only the isolated worker imports inference under a live graph."""
+
 import json
 import os
 import platform
 import subprocess
-from contextlib import contextmanager
-from datetime import datetime,timezone
-from pathlib import Path
 import time
+from contextlib import contextmanager
+from datetime import datetime, timezone
+from pathlib import Path
 from uuid import uuid4
 
-from trialproof_audit import DIGEST
 from trialproof.contracts import canonical
-from trialproof.graph.node import launch,ready,docker
-from trialproof.graph.store import NODE,SDK
+from trialproof.graph.node import docker, launch, ready
+from trialproof.graph.store import NODE, SDK
 from trialproof.local import Llama
 from trialproof.models import server
 from trialproof.snapshot import load
+from trialproof_audit import DIGEST
+
 from .isolation import isolated
-from .report import digest,report
+from .report import digest, report
 from .run import stratified
 
 
@@ -25,14 +27,14 @@ def read(path):
     return json.loads(Path(path).read_text())
 
 
-def save(path,value):
-    temp=path.with_suffix(".tmp")
+def save(path, value):
+    temp = path.with_suffix(".tmp")
     temp.write_text(canonical(value))
     temp.replace(path)
 
 
 def new():
-    path=Path("runs")/("tp-"+uuid4().hex)
+    path = Path("runs") / ("tp-" + uuid4().hex)
     path.mkdir(parents=True)
     return path
 
@@ -42,17 +44,17 @@ def now():
 
 
 def source(split):
-    base=Path("data")/DIGEST
-    return base/"public"/(split+".sqlite"), base/"scorer"/(split+".json")
+    base = Path("data") / DIGEST
+    return base / "public" / (split + ".sqlite"), base / "scorer" / (split + ".json")
 
 
 def revision():
-    return subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip()
+    return subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
 
 
-def spec(width,k,limit=2048):
-    config=read("configs/dev.json")
-    return dict(width=width,k=k,limit=limit,depth=config["graph_depth"],cap=config["graph_cap"])
+def spec(width, k, limit=2048):
+    config = read("configs/dev.json")
+    return dict(width=width, k=k, limit=limit, depth=config["graph_depth"], cap=config["graph_cap"])
 
 
 @contextmanager
@@ -61,7 +63,7 @@ def serving(log):
         Llama()
     except OSError:
         with log.open("x") as out:
-            proc=subprocess.Popen(server(),stdout=out,stderr=subprocess.STDOUT)
+            proc = subprocess.Popen(server(), stdout=out, stderr=subprocess.STDOUT)
             try:
                 for _ in range(120):
                     if proc.poll() is not None:
@@ -82,99 +84,168 @@ def serving(log):
 
 
 @contextmanager
-def fresh_index(split,fixtures=(),bolt=17689,health=19092):
-    index=new()
-    manifest=dict(split=split,status="building",sdk=SDK,node=NODE,started=now(),revision=revision())
-    path=index/"manifest.json"
-    save(path,manifest)
-    cid=None
+def fresh_index(split, fixtures=(), bolt=17689, health=19092):
+    index = new()
+    print("Building", index, flush=True)
+    manifest = dict(
+        split=split, status="building", sdk=SDK, node=NODE, started=now(), revision=revision()
+    )
+    path = index / "manifest.json"
+    save(path, manifest)
+    cid = None
     try:
-        cid=launch(index.name,bolt,health)
+        cid = launch(index.name, bolt, health)
         ready(health)
-        manifest.update(image=docker("inspect","--format","{{.Image}}",index.name))
-        isolated(source(split)[0],index,"build",index.name,*fixtures)
-        manifest.update(status="ready",ended=now(),metrics=read(index/"ingest.json"))
-        save(path,manifest)
+        manifest.update(image=docker("inspect", "--format", "{{.Image}}", index.name))
+        isolated(source(split)[0], index, "build", index.name, *fixtures)
+        manifest.update(status="ready", ended=now(), metrics=read(index / "ingest.json"))
+        save(path, manifest)
         yield index
     except BaseException as exc:
-        if manifest["status"]!="ready":
-            manifest.update(status="failed",error=type(exc).__name__,ended=now())
-            save(path,manifest)
+        if manifest["status"] != "ready":
+            manifest.update(status="failed", error=type(exc).__name__, ended=now())
+            save(path, manifest)
         raise
     finally:
         if cid:
-            docker("stop",index.name)
+            docker("stop", index.name)
 
 
-def batch(index,split,ids,variants,arms,purpose):
-    public,key=source(split)
-    q,_=load(public)
-    if (split=="test" and (len(ids)!=500 or set(ids)!=q.keys())) or len(set(ids))!=len(ids):
+def batch(index, split, ids, variants, arms, purpose):
+    public, key = source(split)
+    q, _ = load(public)
+    if (split == "test" and (len(ids) != 500 or set(ids) != q.keys())) or len(set(ids)) != len(ids):
         raise ValueError("scope mismatch")
-    work=new()
-    manifest=dict(status="running",started=now(),split=split,ids=sorted(ids),arms=arms,
-                  variants=variants,archive=DIGEST,revision=revision(),index=index.name,purpose=purpose,
-                  input_sha256=digest(public),sdk=SDK,node=NODE,model=read("configs/local.json"),
-                  hardware=platform.platform(),cpu=platform.processor(),threads=os.cpu_count(),
-                  graph_build=read(index/"ingest.json"),build_usd={arm:"0" for arm in arms},
-                  official=True)
-    save(work/"manifest.json",manifest)
-    print("Starting",purpose,work,flush=True)
+    work = new()
+    manifest = dict(
+        status="running",
+        started=now(),
+        split=split,
+        ids=sorted(ids),
+        arms=arms,
+        variants=variants,
+        archive=DIGEST,
+        revision=revision(),
+        index=index.name,
+        purpose=purpose,
+        input_sha256=digest(public),
+        sdk=SDK,
+        node=NODE,
+        model=read("configs/local.json"),
+        hardware=platform.platform(),
+        cpu=platform.processor(),
+        threads=os.cpu_count(),
+        graph_build=read(index / "ingest.json"),
+        build_usd={arm: "0" for arm in arms},
+        official=True,
+    )
+    save(work / "manifest.json", manifest)
+    print("Starting", purpose, work, flush=True)
     # Only the plan, flat SDK return values, and public inputs may enter inference.
-    scratch=work/"inference"
+    scratch = work / "inference"
     scratch.mkdir()
-    plan={k:manifest[k] for k in ("ids","arms","variants")}
-    save(scratch/"plan.json",plan)
+    plan = {k: manifest[k] for k in ("ids", "arms", "variants")}
+    save(scratch / "plan.json", plan)
     try:
-        with serving(work/"server.log"):
-            isolated(public,scratch,"predict",index.name,index=index)
-        manifest.update(status="predicted",predicted=now(),embedding_seconds=read(scratch/"embedding.json"))
-        save(work/"manifest.json",manifest)
+        with serving(work / "server.log"):
+            isolated(public, scratch, "predict", index.name, index=index)
+        manifest.update(
+            status="predicted", predicted=now(), embedding_seconds=read(scratch / "embedding.json")
+        )
+        save(work / "manifest.json", manifest)
         for name in variants:
             for arm in arms:
-                records=[json.loads(s)["uid"] for s in (scratch/name/(arm+".jsonl")).read_text().splitlines()]
-                if sorted(records)!=sorted(ids):
+                records = [
+                    json.loads(s)["uid"]
+                    for s in (scratch / name / (arm + ".jsonl")).read_text().splitlines()
+                ]
+                if sorted(records) != sorted(ids):
                     raise ValueError("incomplete or duplicate predictions")
         manifest.update(key_sha256=digest(key))
-        gold=read(key)
-        selected={uid:q[uid] for uid in sorted(ids)}
-        results={}
-        for name,setting in variants.items():
-            run=Path("runs")/(work.name+"-"+name)
-            (scratch/name).rename(run)
-            sub={**manifest,"setting":setting,"batch":work.name}
-            save(run/"manifest.json",sub)
-            data=report(run,selected,gold,run/"report")
-            sub.update(status="complete",finished=now())
-            save(run/"manifest.json",sub)
-            results[name]=run.name
-            print(run,(run/"report/report.md").read_text(),flush=True)
-        manifest.update(status="complete",children=results,finished=now())
-        save(work/"manifest.json",manifest)
+        gold = read(key)
+        selected = {uid: q[uid] for uid in sorted(ids)}
+        results = {}
+        for name, setting in variants.items():
+            run = Path("runs") / (work.name + "-" + name)
+            (scratch / name).rename(run)
+            sub = {**manifest, "setting": setting, "batch": work.name}
+            save(run / "manifest.json", sub)
+            report(run, selected, gold, run / "report")
+            sub.update(status="complete", finished=now())
+            save(run / "manifest.json", sub)
+            results[name] = run.name
+            print(run, (run / "report/report.md").read_text(), flush=True)
+        manifest.update(status="complete", children=results, finished=now())
+        save(work / "manifest.json", manifest)
         return results
     except BaseException as exc:
-        manifest.update(status="incomplete",error=type(exc).__name__,finished=now())
-        save(work/"manifest.json",manifest)
+        manifest.update(status="incomplete", error=type(exc).__name__, finished=now())
+        save(work / "manifest.json", manifest)
         raise
 
 
 def smoke():
-    fixtures=read("configs/fixtures.json")
-    with fresh_index("dev",fixtures,17686,19089) as index:
-        result=batch(index,"dev",fixtures,{"fixtures":spec(1,8)},["V","G"],"smoke")
-    run=Path("runs")/result["fixtures"]
-    for path in sorted((run/"traces").glob("*.json")):
-        trace=read(path)
+    fixtures = read("configs/fixtures.json")
+    with fresh_index("dev", fixtures, 17686, 19089) as index:
+        result = batch(index, "dev", fixtures, {"fixtures": spec(1, 8)}, ["V", "G"], "smoke")
+    run = Path("runs") / result["fixtures"]
+    for path in sorted((run / "traces").glob("*.json")):
+        trace = read(path)
         if trace["result"] is None:
             raise RuntimeError("invalid fixture")
-        print(trace["uid"],trace["arm"],trace["result"]["display"],trace["result"]["answer"]["explanation"],
-              "rows",[r["index"] for r in trace["result"]["citations"].values()],
-              "paths",sum(len(v["paths"]) for v in trace["paths"].values()),"USD",[a["usd"] for a in trace["attempts"]])
+        print(
+            trace["uid"],
+            trace["arm"],
+            trace["result"]["display"],
+            trace["result"]["answer"]["explanation"],
+            "rows",
+            [r["index"] for r in trace["result"]["citations"].values()],
+            "paths",
+            sum(len(v["paths"]) for v in trace["paths"].values()),
+            "USD",
+            [a["usd"] for a in trace["attempts"]],
+        )
 
 
-def matrix(index):
-    q,_=load(source("dev")[0])
-    config=read("configs/dev.json")
-    ids=stratified(q,config["smoke_size"],config["seed"])
-    variants={f"w{width}k{k}":spec(width,k) for width in config["windows"] for k in config["top_k"]}
-    return batch(index,"dev",ids,variants,["V","G"],"dev-matrix")
+def scores(name):
+    return read(Path("runs") / name / "report/metrics.json")
+
+
+def strongest(candidates, arm):
+    def rank(name):
+        m = scores(candidates[name])["arms"][arm]["all"]
+        return (-m["accuracy"], -(m["evidence_micro_f1"] or 0), float(m["mean_usd"] or "inf"), name)
+
+    return min(candidates, key=rank)
+
+
+def dev():
+    with fresh_index("dev") as index:
+        config = read("configs/dev.json")
+        qs, _ = load(source("dev")[0])
+        sample = stratified(qs, config["smoke_size"], config["seed"])
+        runs = batch(index, "dev", sample, {"w1k8": spec(1, 8)}, ["V", "G", "F", "A"], "stratified")
+        other = {
+            f"w{w}k{k}": spec(w, k)
+            for w in config["windows"]
+            for k in config["top_k"]
+            if (w, k) != (1, 8)
+        }
+        runs.update(batch(index, "dev", sample, other, ["V", "G"], "dev-matrix"))
+        finalists = {strongest(runs, a) for a in ["V", "G"]}
+        settings = {
+            s: read(Path("runs") / runs[s] / "manifest.json")["setting"] for s in sorted(finalists)
+        }
+        # Both contenders get paired full-dev measurements on each finalist.
+        full = batch(index, "dev", sorted(qs), settings, ["V", "G", "F", "A"], "full-dev")
+        best = strongest(full, "V")
+        choice = {
+            "matrix": runs,
+            "full": full,
+            "selection": best,
+            "setting": settings[best],
+            "run": full[best],
+            "revision": read(Path("runs") / full[best] / "manifest.json")["revision"],
+        }
+        save(Path("runs") / full[best] / "selection.json", choice)
+        print(canonical(choice))

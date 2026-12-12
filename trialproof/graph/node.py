@@ -1,12 +1,15 @@
 """Lifecycle of a unique, loopback-only persistent development node."""
+
 import os
-from pathlib import Path
 import re
 import secrets
 import subprocess
 import time
 import urllib.request
+from pathlib import Path
+
 from .store import NODE
+
 
 def docker(*args):
     return subprocess.check_output(["docker", *args], text=True, timeout=300).strip()
@@ -24,9 +27,8 @@ def ready(port=19090):
     raise RuntimeError("HydraDB readiness timeout")
 
 
-
-def launch(name,bolt=17687,health=19090):
-    if not re.fullmatch(r'tp-[a-z0-9-]+',name):
+def launch(name, bolt=17687, health=19090):
+    if not re.fullmatch(r"tp-[a-z0-9-]+", name):
         raise ValueError("invalid namespace")
     root = Path(".hydradb", name).resolve()
     root.mkdir(mode=0o700, parents=True)

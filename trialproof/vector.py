@@ -11,26 +11,35 @@ from .graph.extract import headings
 
 def local_encoder(config):
     """Pinned MiniLM ONNX export with attention-masked mean pooling."""
-    from tokenizers import Tokenizer
     import onnxruntime as ort
+    from tokenizers import Tokenizer
+
     from .models import ROOT
 
-    tok=Tokenizer.from_file(str(ROOT/"tokenizer.json"))
+    tok = Tokenizer.from_file(str(ROOT / "tokenizer.json"))
     tok.enable_truncation(max_length=256)
     tok.enable_padding()
-    opts=ort.SessionOptions()
-    opts.intra_op_num_threads=3
-    model=ort.InferenceSession(str(ROOT/"model.onnx"),opts,providers=["CPUExecutionProvider"])
+    opts = ort.SessionOptions()
+    opts.intra_op_num_threads = 3
+    model = ort.InferenceSession(str(ROOT / "model.onnx"), opts, providers=["CPUExecutionProvider"])
+
     def encode(texts):
-        output=[]
-        for offset in range(0,len(texts),16):
-            inputs=tok.encode_batch(texts[offset:offset+16])
-            data={key:np.asarray([getattr(t,attr) for t in inputs],dtype=np.int64)
-                  for key,attr in (("input_ids","ids"),("token_type_ids","type_ids"),("attention_mask","attention_mask"))}
-            hidden=model.run(None,data)[0]
-            mask=data["attention_mask"][:,:,None]
-            output.extend((hidden*mask).sum(axis=1)/mask.sum(axis=1))
+        output = []
+        for offset in range(0, len(texts), 16):
+            inputs = tok.encode_batch(texts[offset : offset + 16])
+            data = {
+                key: np.asarray([getattr(t, attr) for t in inputs], dtype=np.int64)
+                for key, attr in (
+                    ("input_ids", "ids"),
+                    ("token_type_ids", "type_ids"),
+                    ("attention_mask", "attention_mask"),
+                )
+            }
+            hidden = model.run(None, data)[0]
+            mask = data["attention_mask"][:, :, None]
+            output.extend((hidden * mask).sum(axis=1) / mask.sum(axis=1))
         return np.asarray(output)
+
     return encode
 
 

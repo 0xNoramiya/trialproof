@@ -11,8 +11,8 @@ from uuid import uuid4
 from trialproof.contracts import canonical
 from trialproof.snapshot import load
 
-from .score import measure, paired
 from .official import evaluate
+from .score import measure, paired
 
 
 def digest(path):
@@ -59,7 +59,7 @@ def report(run, questions, gold, destination, replay=False):
                 slices[value] = measure(subset, gold, records)[0]
         data["arms"][arm] = {"all": overall, "slices": slices}
         if manifest.get("official"):
-            data["arms"][arm]["official"]=evaluate(questions,gold,records)
+            data["arms"][arm]["official"] = evaluate(questions, gold, records)
     data["paired"], outcomes = paired(questions, correct["V"], correct["G"])
     if replay:
         prior = run / "report" / "metrics.json"

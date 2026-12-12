@@ -124,11 +124,12 @@ def verify(question, sections, pack, provider, budget, *, started=None):
                 raise RuntimeError("provider exceeded maximum")
             budget.remaining += held - cost
             record["usd"] = str(cost)
-            content=reply["content"]
+            content = reply["content"]
             if reply.get("compact"):
                 from .resolve import resolve
-                record["raw"]=content
-                content=resolve(question,sections,pack,content)
+
+                record["raw"] = content
+                content = resolve(question, sections, pack, content)
             result = validate(question, sections, pack, content)
             break
         except (TimeoutError, ValueError, KeyError, TypeError, OSError) as exc:

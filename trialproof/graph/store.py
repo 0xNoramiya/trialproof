@@ -73,7 +73,11 @@ async def ingest(graph, extractor, section):
     if not {section.row(i) for i in range(len(section.rows))} <= {e.id for e in result.entities}:
         raise RuntimeError("SelfGraph changed or dropped row IDs")
     return dict(
-        flat={e.id:json.loads(e.properties["payload"]) for e in result.entities if e.type in ("Criterion","Observation","Regimen")},
+        flat={
+            e.id: json.loads(e.properties["payload"])
+            for e in result.entities
+            if e.type in ("Criterion", "Observation", "Regimen")
+        },
         source=source,
         entities=[e.id for e in result.entities],
         relations=[r.id for r in result.relations],

@@ -2,12 +2,7 @@
 
 import asyncio
 import json
-import os
-import secrets
-import subprocess
-import time
 import traceback
-import urllib.request
 from datetime import datetime, timezone
 from hashlib import sha256
 from importlib.metadata import version
@@ -15,7 +10,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from trialproof.contracts import Question, Section, canonical
-from trialproof.graph.node import launch, ready, docker
+from trialproof.graph.node import docker, launch, ready
 from trialproof.graph.store import NODE, SDK, connect, ingest
 from trialproof.graph.traverse import walk
 from trialproof.vector import Index

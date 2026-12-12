@@ -25,3 +25,7 @@ models:
 	$(PYTHON) -m trialproof.models
 smoke: data models
 	$(PYTHON) -c 'from trialproof.eval.pipeline import smoke; smoke()'
+
+.PHONY: dev
+dev: data models
+	$(PYTHON) -u -c 'from trialproof.eval.pipeline import dev; dev()'
