@@ -1,0 +1,11 @@
+.env
+.venv/
+.hydradb/
+.uv-cache/
+__pycache__/
+data/
+runs/
+*.pyc
+.cache/
+.ruff_cache/
+.venv-offline/

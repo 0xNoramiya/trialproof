@@ -1,0 +1,14 @@
+{
+  "model": "Qwen3-1.7B-b139949c5bd7",
+  "server": "llama-b13171",
+  "provider": "loopback CPU",
+  "temperature": 0,
+  "max_output_tokens": 256,
+  "rate_limit": "one local slot",
+  "concurrency": 1,
+  "cache": "prompt caching disabled",
+  "pricing_date": "2026-12-12",
+  "source": "Self-hosted CPU, no per-token API charges. Hardware and energy unpriced.",
+  "per_million_usd": {"inputs": "0", "cached": "0", "outputs": "0"},
+  "MAX_USD": "0"
+}

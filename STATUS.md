@@ -1,0 +1,52 @@
+# TrialProof progress
+
+## 2026-12-12 WITA · Milestone 1 open
+
+Read the entire implementation brief and companion audit before implementation.
+The workspace contains no Git revision. Python 3.13.15, uv 0.12.15 and the Docker client are installed.
+
+- `python trialproof_audit.py` failed at DNS resolution for raw.githubusercontent.com before any archive bytes arrived. No audit counts measured.
+- `docker version` reports permission denied for the daemon. No graph-node on PATH. No live graph result.
+- The upstream quickstart, SDK README, HydraDB local deployment instructions and NLI4CT project and task paper were accessible through web browsing. Luma was inaccessible. Submission details unconfirmed.
+- No configured verifier, pricing or spending cap detected. No billable calls made. No benchmark costs or performance estimates available.
+
+Next steps are to check local dependencies, prepare the integration test and run the offline tests. The live gate must pass before UI work. Evaluation and freeze remain locked.
+
+### Integration attempt
+
+- No local copy of Complete_dataset.zip, SelfGraph or graph-node found. A direct loopback socket probe failed with PermissionError before connect. Docker and local Bolt are both blocked in this workspace.
+- Selected candidate pins SelfGraph 0.3.0 with the llm extra and HydraDB 0.5.0 from upstream documentation. Compatibility is **unverified**. `UV_CACHE_DIR=$PWD/.uv-cache UV_HTTP_RETRIES=1 uv lock` failed resolving pypi.org. There is no resolved lockfile.
+- Implemented the marked text extractor, HydraDB-only connection, one-hop reads and isolated restart/reinsert/ablation test. `python -m tests.integration.gate` logged PackageNotFoundError in runs/tp-f222d43d2a4748709725f74624e8246a/events.jsonl. No insertion or graph counts. The fixture graph is synthetic, and the integration target requires the real services.
+- Next live check requires a network-enabled environment with Docker. Continue offline acceptance work while blocked. No UI or benchmark launch before gate closure.
+
+### Offline work while the first live milestone is blocked
+
+Added public SQLite projection and separate scorer keys, scope validation, a local-only encoder adapter, cosine ranking, shared packing, typed outputs, Decimal checks, bounded metering, prediction orchestration and custom paired scoring. These are pending fixture tests. No trained model has been run. The configured embedding revision was checked against the Hugging Face model tree.
+
+### 18:32 WITA · Offline checks
+
+- The first 14-test run found a missing numbered heading when an indented Arm label immediately followed it. Fixed segmentation and retained both in the proof. Added replay, component and scoring checks.
+- `make test PYTHON=/home/kuda/wsp/.venv/bin/python` passed 17 tests. `make test` also passed 17 using an ignored local Python 3.13 virtual environment assembled with system NumPy 2.5.3 and already-installed local Pydantic 2.14.1 packages. This is an offline test environment only. Clean locked installation is unverified.
+- The synthetic four-question scorer check exercises all four paired outcomes. Replay matched both metrics JSON and paired CSV byte for byte. The fixture exercises unknown cost, invalid answers and missing predictions separately. No actual NLI4CT measurements, SDK reads, provider calls or spend.
+- Next offline work is to exercise traversal responses, check arithmetic parity and rerun the acceptance suite. The live dependency blockers remain open.
+
+### 18:35 WITA · Milestone 1 blocked
+
+- `make test` passed 25 offline tests. Added SDK response contract checks for cap, depth, missing links and tampered payloads, identical V/G seeds, adjacency-free A, raw arithmetic in the baseline, separate units and sample sizes, and universal coverage. These are synthetic checks. `ruff check --isolated --select E4,E7,E9,F,I trialproof tests` passed.
+- `UV_HTTP_RETRIES=0 make setup` failed on PyPI DNS. `make data` failed on GitHub DNS. `make integration` failed before insertion because the SelfGraph distribution is absent. Latest [failed manifest](runs/tp-84b0b5e83117491da32b97f16b150b0b/manifest.json) and [event log](runs/tp-84b0b5e83117491da32b97f16b150b0b/events.jsonl) are preserved locally. No node was created. `.venv/bin/python -m trialproof.doctor` also confirmed the model revision is missing.
+- Real archive counts, extraction coverage, persistence, first live dev claim, paid provider integration, isolated inference, dev tuning, freeze, UI and evaluation remain open. No test predictions generated or scored. No price or elapsed-time forecast is justified. No billable calls made.
+- **Next live command** in a network-enabled checkout with Docker, loopback and registry access is `make setup && make data && make test && make integration`. See [README.md](README.md) for local archive options. Check the measured graph IDs and paths before moving to the first real dev example. Pricing and MAX_USD must be explicit before paid work.
+
+### 18:38 WITA · Live gate passed after workspace permissions changed
+
+- `python trialproof_audit.py` verified the supplied SHA-256 and 999 records. Train/dev/test counts were 1,700/200/500 with 851/100/249 distinct trials. Test median/max character counts were 974/13,394. `make data` passed after treating Clinical Trial ID as a checked identifier. Each record contains four row lists.
+- Generated uv.lock and successfully ran `make setup` using uv 0.12.15. Selected CPU ONNX for the same pinned MiniLM embedding weights. No paid provider is configured. The local verifier will have an explicit USD 0 API cap. Initialized a local Git repository to record evaluation revisions.
+- `make integration` passed with SelfGraph 0.3.0 and HydraDB 0.5.0. [Manifest](runs/tp-9420d8ba82e94588b9e6c3336a73a87c/manifest.json) and [logged reads](runs/tp-9420d8ba82e94588b9e6c3336a73a87c/events.jsonl) show 30 entities and 44 relations before restart, after restart and after reinsertion. One deleted REPORTS link invalidated its observation with unchanged fixed-vector fixture hits. No model calls in this check.
+- Retrieved the [event page](https://luma.com/hlswhrnt) via HTTPS. It identifies the event as online and gives December 13–15 at 09:00 IST (11:30 WITA). No public submission form confirmed. Next step is live development verification.
+
+### 18:43 WITA · Real dev proof
+
+- Verified download hashes for MiniLM ONNX, Qwen3-1.7B Q4_K_M and llama.cpp build 13171. Models run locally at zero API cost. The development machine is an 8-thread AMD Ryzen 5 6600H with 9.7 GiB available RAM.
+- [First two trials](runs/tp-cd9c58b957bd4a5c822781098043688c/ingest.json) ingested all 8 sections (191 rows, 174 bound, 143 facts) in 3.51 s. The initial diagnostics iterated a mapping incorrectly after successful insertion. Read back the same stored graph with corrected logging, without reingesting. Inspected dev output only.
+- The two original dev statements passed through real MiniLM V and G with local structured Qwen responses. Both paths returned Contradiction after shared calculation checks. Results were 88% and 89% (rows 10, 17) and the regimens cover 17 versus 10 cycles. V's raw model chose Entailment on the regimen before shared arithmetic corrected it. G's raw model chose Contradiction. This is **not** a final arm disagreement. Preliminary elapsed V/G respectively 21.31/22.73 seconds for the first and 22.89/36.06 seconds for the second. Unscored diagnostic traces only. No benchmark claim.
+- Started the isolated all-dev section index in tp-38b13c9553194edca82c073722c484f4. The process opened only dev public.sqlite in a bubblewrap mount namespace. Next step is paired stratified dev selection.
