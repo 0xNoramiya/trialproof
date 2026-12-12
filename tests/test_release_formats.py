@@ -133,3 +133,72 @@ class Signoff(unittest.TestCase):
         result = validate(q, docs, p, resolve(q, docs, p, raw))
         self.assertEqual(decision({"result": result})["verdict"], "Needs review")
         self.assertEqual(result["answer"]["label"], "Contradiction")
+
+
+class ScopeHeaders(unittest.TestCase):
+    def test_slash_in_arm_title_and_description(self):
+        s = Section(
+            "hash",
+            T1,
+            "Results",
+            "doc",
+            (
+                "Outcome Measurement:",
+                "Response",
+                "Time frame: 6 weeks",
+                "Results 1:",
+                "  Arm/Group Title: Arm 2/3",
+                "  Arm/Group Description: Combined",
+                "  IV administration",
+                "  Overall Number of Participants Analyzed: 18",
+                "  Unit of Measure: Participants  12  66.7%",
+            ),
+        )
+        (fact,) = bindings(s)
+        self.assertEqual(fact.positions, tuple(range(9)))
+        self.assertEqual(fact.fields["arm"], "Arm 2/3")
+        self.assertEqual(fact.fields["sample_size"], "18")
+        self.assertEqual(fact.fields["count"], "12")
+
+    def test_nested_course_keeps_qualifier(self):
+        s = Section(
+            "hash",
+            T1,
+            "Intervention",
+            "doc",
+            (
+                "INTERVENTION 1:",
+                "  Arm 2/3",
+                "  Participants assigned as follows:",
+                "  Cohort 1: 50 mg",
+                "  Cohort 2: 20 mg",
+                "INTERVENTION 2:",
+                "  Arm 4",
+                "  30 mg",
+            ),
+        )
+        facts = list(bindings(s))
+        self.assertEqual(facts[3].positions, (0, 1, 2, 4))
+        self.assertEqual(facts[-1].positions, (5, 6, 7))
+
+    def test_phase_criteria_change_polarity(self):
+        s = Section(
+            "hash",
+            T1,
+            "Eligibility",
+            "doc",
+            (
+                "Inclusion Criteria Phase 1",
+                "  A",
+                "  Exclusion Criteria - Phase 2 (Cohort B):",
+                "  X unless Y",
+                "  Inclusion Criteria for both parts:",
+                "  Z",
+                "  Ineligibility Criteria",
+                "  W",
+            ),
+        )
+        facts = list(bindings(s))
+        self.assertEqual([f.fields["polarity"] for f in facts], ["inclusion", "exclusion"] * 2)
+        self.assertEqual(facts[1].positions, (2, 3))
+        self.assertEqual(facts[1].fields["negation"], ["unless"])

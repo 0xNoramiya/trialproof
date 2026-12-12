@@ -7,7 +7,7 @@ from hashlib import sha256
 
 from trialproof.contracts import Section, canonical, identity
 
-VERSION = "rows-3"
+VERSION = "rows-4"
 TYPES = (
     "Trial Section Row Group Observation Endpoint Timepoint Event Regimen Phase Criterion Concept"
 )
@@ -21,7 +21,10 @@ SCHEMA = {
 GROUP = re.compile(
     r"^(?:results?|adverse events?|intervention|arm|cohort|group)\s*#?\s*\d+\s*[:.\-]?", re.I
 )
-RULE = re.compile(r"^(inclusion|exclusion)\s+criteria\s*:", re.I)
+RULE = re.compile(
+    r"^(inclusion|exclusion|ineligibility)\s+criteria(?:\s*[:(\-–]|\s+(?:phase|for|part|cohort)\b|\s*$)",
+    re.I,
+)
 TIME = re.compile(r"^time\s*frame\s*:\s*(.*)", re.I)
 RATE = re.compile(r"(?<![\d.,])([\d,]+)\s*/\s*([\d,]+)(?:\s*\(([\d.]+)%\))?")
 NUMBER = r"-?(?:(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|\.\d+)"
@@ -53,7 +56,6 @@ def headings(section):
         line = raw.strip()
         nested_label = (
             local
-            and i == local[0] + 1
             and raw != raw.lstrip()
             and re.match(r"^(?:arm|cohort|group)\s*\d+", line, re.I)
             and re.match(
@@ -63,7 +65,11 @@ def headings(section):
         if section.name == "Eligibility" and (
             RULE.match(line)
             or i == 0
-            or (line.isupper() and line.endswith(":") and not raw.startswith(" "))
+            or (
+                line.isupper()
+                and line.endswith(":")
+                and (not local or not RULE.match(section.rows[local[0]].strip()))
+            )
         ):
             local = [i]
         elif section.name != "Eligibility" and GROUP.match(line) and not nested_label:
@@ -72,7 +78,12 @@ def headings(section):
             shared, local = [i], []
         elif section.name == "Results" and not local and line:
             shared.append(i)
-        elif local and i == local[0] + 1 and line and not RATE.search(line):
+        elif (
+            local
+            and i == local[0] + 1
+            and line
+            and (section.name != "Adverse Events" or not RATE.search(line))
+        ):
             if section.name != "Eligibility" and not ESTIMATE.match(line):
                 local.append(i)
         yield tuple(shared), tuple(local)
@@ -87,11 +98,17 @@ def bindings(section):
         header = section.rows[g].strip()
         rows = list(shared + local)
         fields = {"heading": header}
+        if len(local) > 1:
+            title = section.rows[local[1]].strip()
+            arm = re.match(r"Arm/Group Title:\s*(.+)", title, re.I)
+            if arm:
+                fields["arm"] = arm[1]
         if section.name == "Eligibility":
             match = RULE.match(header)
+            polarity = match[1].lower() if match else "unspecified"
             kind = "Criterion"
             fields.update(
-                polarity=match[1].lower() if match else "unspecified",
+                polarity="exclusion" if polarity == "ineligibility" else polarity,
                 rule=line,
                 negation=re.findall(r"\b(?:no|not|without|never|except|unless)\b", line, re.I),
                 thresholds=re.findall(r"(?:[<>≤≥=]+|at least|at most)\s*[0-9.]+", line, re.I),
@@ -100,6 +117,12 @@ def bindings(section):
                 rows.append(i - 1)
         elif section.name == "Intervention":
             kind = "Regimen"
+            # Qualifying introductions are part of the regimen, including
+            # which participants and treatment interval a phase applies to.
+            for k in range(i - 1, g, -1):
+                if section.rows[k].strip().endswith(":"):
+                    rows.append(k)
+                    break
             fields["phase"] = line
             fields["interval"] = re.findall(r"\d+[- ]weeks?", line, re.I)
             fields["route"] = re.findall(
@@ -129,6 +152,9 @@ def bindings(section):
                 continue
             kind = "Observation"
             fields.update(event=name, count=m[1], denominator=m[2], rate=m[3])
+            seriousness = re.search(r"\b(?:non[- ]?)?serious\b", name, re.I)
+            if seriousness:
+                fields["seriousness"] = seriousness[0]
         elif section.name == "Results":
             # A unit row often contains the first estimate. Further response
             # categories inherit that unit only inside the same numbered group.
@@ -183,6 +209,21 @@ def bindings(section):
                 lower=m[3],
                 upper=m[4],
             )
+            # Preserve the group description and its continuation rows up to
+            # the first analysis field. Never carry a different outcome value.
+            in_description = False
+            for k in range(g + 1, i):
+                desc = section.rows[k].strip()
+                if re.search(
+                    r"participants? analyzed|number analyzed|measure type|units? of measure|estimate:|^\d",
+                    desc,
+                    re.I,
+                ):
+                    break
+                if re.match(r"Arm/Group Description:", desc, re.I):
+                    in_description = True
+                if in_description and desc:
+                    rows.append(k)
             for k in range(i - 1, g, -1):
                 desc = section.rows[k].strip()
                 if (
