@@ -1,43 +1,55 @@
 # TrialProof
 
-TrialProof is a research prototype for checking a public oncology trial claim against one or two named sections of a fixed record snapshot. A reviewer needs to see the group, endpoint, time, units and exact rows behind each comparison. All decisions require human signoff. Do not enter patient information or use this for treatment recommendations.
+A citation tells a reviewer which record to open. TrialProof checks whether the number belongs to the cited arm, outcome and time. The input is one claim and one or two named sections in the 2023 NLI4CT snapshot. The output is a source-backed review for a human to sign off. Do not use it to make treatment decisions or enter patient information.
 
-**The first live milestone is blocked.** No official data, model output or measured comparison is bundled. See [STATUS.md](STATUS.md) for the failed commands, offline checks and next step. The [implementation brief](TRIALPROOF.md) defines the remaining gates.
+[Progress and measured results](STATUS.md) · [Implementation brief](TRIALPROOF.md)
 
-## Reproduce the current checks
+## Current evidence
 
-Use Python 3.11–3.13, uv, Make and a local Docker daemon. The integration test needs permission to open loopback sockets. Setup needs PyPI access, the data step needs GitHub or a local original ZIP, and the integration step needs the HydraDB image or GHCR access. The Docker client and daemon must share access to the project directory.
+The archive audit and real SelfGraph → HydraDB gate passed. A two-claim development rehearsal is complete. Both systems got the 13.2% claim right and disagreed with the official answer for the regimen claim. This is a diagnostic sample of two. The stratified comparison and full dev selection are in progress. No official test result is available.
+
+| Diagnostic | Dense V | Graph G |
+|---|---:|---:|
+| Correct / expected | 1 / 2 | 1 / 2 |
+| Cited TP / FP / FN | 25 / 0 / 6 | 25 / 0 / 6 |
+| Evidence micro-F1 | 0.8929 | 0.8929 |
+| Retrieval recall | 1.0000 | 1.0000 |
+
+For the first example, Results rows 10 and 17 of NCT00066573 give 88% and 89%. The absolute difference is one percentage point. The intervals 87–89 and 88–90 are separate. No clinical superiority or significance follows from the displayed difference. In NCT01998906, the first intervention describes cycles 1–17. The second lists 1–10. The official dev key says Entailment for the 17-cycle claim about both cohorts. TrialProof's forced comparison scored a loss. The review layer flags the unconfirmed later cycles. Missing documentation does not prove that later cycles never occurred.
+
+## Local installation
+
+Use Linux x86-64, Python 3.11–3.13, uv, Git, Make, curl, Bubblewrap with user namespaces and a local Docker daemon. Commands run from the root of a Git checkout. The current environment is Ubuntu 24.04 on WSL, CPython 3.13.15 and uv 0.12.15. Reserve loopback ports 17686–17689, 18789 and 19089–19092. The first run downloads wheels, public data, model artifacts and a container image. Models run on the CPU. No paid service, external chat credentials or CUDA runtime are required.
 
 ```sh
 make setup
 make data
 make test
-make integration
+make doctor
+make smoke
 ```
 
-For an existing archive use `make data ARCHIVE=/absolute/path/Complete_dataset.zip`. The original `python trialproof_audit.py [archive]` remains available independently of the Python packages. Setup creates the missing uv lock when it can reach the index, checks an existing lock and syncs frozen dependencies. Review and commit a successfully tested lock before freezing the system. This workspace could not resolve the dependency tree. A clean installation has not been validated.
+An existing original ZIP works with `make data ARCHIVE=/absolute/path/Complete_dataset.zip`. The companion audit also runs by itself via `python trialproof_audit.py`. Use `make integration` to run only the real database gate. That gate starts a unique Docker container, inserts marked text in an isolated namespace, logs actual IDs, restarts the node, verifies stable content after reinsertion and deletes one fixture edge. It stops its own node and retains the data under `.hydradb/`. The fixed vectors in this fixture only check independence from edge deletion. Every live claim runs real MiniLM inference.
 
-The offline unit suite only needs NumPy and Pydantic 2. Use `make test PYTHON=/path/to/python` with an existing environment. The tests use generated archives, short synthetic rows, fixed vectors, canned SDK responses and fake completions. Mocked reads cannot establish SDK compatibility, durable storage or retrieval performance.
+### Models and cost
 
-### What the live gate must prove
+- Dense retrieval uses [all-MiniLM-L6-v2 at c9745ed](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/tree/c9745ed1d9f207416be6d2e6f8de32d1f16199bf), the FP32 ONNX export, masked mean pooling and exact cosine ranking with NumPy. The local tokenizer truncates individual embedding inputs at 256 tokens. Original evidence rows stay intact.
+- [SelfGraph 0.3.0](https://pypi.org/project/selfgraph/0.3.0/) invokes the [custom text extractor](https://github.com/hydra-db/selfgraph/blob/main/docs/inserting.md) inside insert.text. Deterministic parsing costs no chat calls. [HydraDB 0.5.0](https://github.com/hydra-db/hydradb#run-with-docker) persists the resulting facts. The graph arm follows live neighbor links and verifies source payloads. The ablation uses only flat returned facts and rows.
+- The verifier is [Qwen3-1.7B Q4_K_M](https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/tree/d7f544eead698dbd1f15126ef60b45a1e1933222) on [llama.cpp b13171](https://github.com/ggml-org/llama.cpp/releases/tag/b13171). SHA-256 checksums and URLs live in [models.py](trialproof/models.py). The local model runs at temperature zero with seed 42, thinking disabled, 16,384 context tokens, up to 256 output tokens, one server slot and at most one retry. Token counts come from llama.cpp. A fresh run can vary.
+- [Local pricing](configs/local.json) is USD 0 per million input, cached input and output tokens, with MAX_USD=0. This reflects no external API bill. CPU time is recorded separately. Hardware and electricity have no assigned dollar price. There is no API break-even calculation when both paths are free of API charges.
 
-The candidate pair is [SelfGraph 0.3.0](https://pypi.org/project/selfgraph/0.3.0/) with the LLM extra and [HydraDB 0.5.0](https://github.com/hydra-db/hydradb#run-with-docker). The adapter obtains the configured store from `SelfGraph.from_env` and supplies a [custom extractor](https://github.com/hydra-db/selfgraph/blob/main/docs/inserting.md) and strict schema to the client. The extractor receives marked section text from `insert.text`. The deterministic parser requires no paid extraction model. The reader follows stored [neighbor relationships](https://github.com/hydra-db/selfgraph/blob/main/docs/retrieval.md) and checks the source payloads against frozen rows.
+## Reproducing a comparison
 
-`make integration` allocates a unique namespace and persistent fixture directory. It uses loopback ports 17687 and 19090, generates its own secret and starts an isolated Docker container. It compares stored IDs, values, quotes and paths across restart and reingestion. Finally it deletes one REPORTS edge in that fixture and checks for loss of the affected binding and unchanged vector hits. The vector independence check uses fixed test vectors. The container is stopped and the store is retained. No existing node is restarted or modified. Check `runs/tp-*/manifest.json` and `events.jsonl`. A failed manifest leaves the gate open.
+`make dev` creates a new graph and compares one-row and three-row windows at top-k 8 and 32 on a deterministic stratified 32-claim sample. It runs both selected finalists on all 200 dev claims and selects the strongest V setting by accuracy, then evidence F1, then cost. Graph retrieval shares V's final seed settings. The default evidence ceiling is 2,048 tokens including bindings. F receives the full named sections. The initial run also includes A and F, as does full dev. A local CPU run can take hours.
 
-For subsequent development expose the settings in [.env.example](.env.example) as environment variables. Do not commit secrets. The integration test supplies its own Bolt settings. `make doctor` runs integration and checks the presence and format of the pricing configuration. It cannot authenticate a model or verify a pricing source yet.
+`make freeze` requires a completed selection, actual predictions for each candidate, matching inference files and a successful replay. It records the source revision, prompt, model revisions, schema, pricing, lockfile and forecasts. After a freeze has been produced and committed, `make eval` is the test entry point. It checks prerequisites, builds a fresh test index and generates all four arms before reading any scorer keys. A rerun must record a reason and gets a separate directory. Never pick a test run by score.
 
-## Data and evaluation boundaries
+`make replay RUN=<completed-run-id>` checks stored inputs and traces and recomputes scores without model calls. It writes to a new replay directory. A scoreable child run contains manifest.json, V.jsonl, G.jsonl, optional F.jsonl and A.jsonl, per-question traces and a report directory. The host separately retains index and batch manifests. Failed and partial runs must be retained.
 
-Use the 2023 [NLI4CT release](https://github.com/ai-systems/nli4ct) and [SemEval Task 7 paper](https://aclanthology.org/2023.semeval-1.307/). The downloader in the supplied audit verifies the [official archive](https://raw.githubusercontent.com/ai-systems/nli4ct/main/Complete_dataset.zip) against SHA-256 `dd972c46e69a5bc5e5fb74c2105b5444722d81879ab96b214545b943e4e7ebbe`. No live registry updates or redistributed records are used. Commercial use requires rights review.
+Custom accuracy counts every invalid or absent prediction as wrong. Incomplete runs do not get headline tables. Evidence micro-F1 aggregates unique cited question, role and row triples. Retrieval recall is separate. Paired uncertainty resamples connected trial components 10,000 times at seed 42. The official scripts are fetched and digest-checked in the scorer. Their binary NLI evaluator maps any non-Entailment output to the negative class. The custom accuracy metric always penalizes invalid predictions.
 
-- Preparation writes `data/<digest>/public/<split>.sqlite` and `data/<digest>/scorer/<split>.json`. Only the public split belongs in inference. Source identity includes snapshot, NCT, section and zero-based position. Role order belongs to the question.
-- The intended dense baseline uses [all-MiniLM-L6-v2 at c9745ed](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/tree/c9745ed1d9f207416be6d2e6f8de32d1f16199bf) locally. The model is not downloaded. [Dev settings](configs/dev.json) specify candidate windows, top-k and token limits. They have not been selected. Ranking uses normalized vectors, exact dot products, inherited headings and balanced role ordering. The full-scope arm bypasses ranking.
-- The prompt and response validator are shared. The server attaches the claim ID and resolves cited text. The math routines work from cited raw value rows or recovered bindings. A missing arm or unresolved path can force review. Deterministic extraction currently handles a subset of formats. Syntactic validation alone cannot establish factual entailment.
-- The scorer implements custom accuracy and citation metrics, group breakdowns, paired outcomes and a 10,000-draw component bootstrap. A partial prediction file blocks a headline report. `make replay RUN=<id>` requires complete arm JSONL files and a manifest with input hashes. No benchmark run exists yet.
+## Snapshot and limits
 
-## Outstanding work
+Use [NLI4CT](https://github.com/ai-systems/nli4ct), [SemEval 2023 Task 7](https://aclanthology.org/2023.semeval-1.307/) and the [official ZIP](https://raw.githubusercontent.com/ai-systems/nli4ct/main/Complete_dataset.zip). Expected SHA-256 is `dd972c46e69a5bc5e5fb74c2105b5444722d81879ab96b214545b943e4e7ebbe`. The audit verifies 999 trial records. The train/dev/test maps have 1,700/200/500 claims. Public split SQLite files retain raw rows with zero-based order. Answer keys live separately. The Linux inference namespace mounts just the public split, dependencies, application source, nonsecret configuration, local embedding artifacts, the current index when needed and writable inference output. It cannot see the ZIP, answer keys or scored runs.
 
-The actual archive audit, SDK interface checks and restart test must pass first. Then validate a real dev claim in V and G, inspect parsed rows and complete the paid-provider adapter, token accounting, isolated execution and run writer. No verifier model, dated pricing, spending cap or throughput have been established. Unknown cost stays unknown. There is no safe start estimate.
-
-Dev selection, immutable freeze, the 500-question paired evaluation, official evaluator, frontend, export, demo and submission checks are pending. The smoke, dev, freeze, eval and demo targets are unavailable. There is no conclusion about G versus V, full scope F, or flat extraction A. Do not publish a comparison until the required runs finish.
+The scope is a static set of breast cancer registry records. The benchmark does not assess unrestricted discovery, patient matching or current registry updates. Source-backed arithmetic and syntactic validation cannot establish every medical inference. Production requires rights review, wider independent validation, access controls, record versioning and human approval. A public download does not establish commercial redistribution rights.
