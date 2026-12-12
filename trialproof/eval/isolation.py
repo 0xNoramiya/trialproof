@@ -48,7 +48,8 @@ def isolated(source, target, *args, index=None):
     for name in (
         ".venv",
         "trialproof",
-        "configs",
+        "configs/dev.json",
+        "configs/local.json",
         "data/models/9b5ad71b2ce5302211f9c61530b329a4922fc6a4",
         "data/models/tokenizer.json",
         "data/models/model.onnx",
@@ -65,7 +66,7 @@ def isolated(source, target, *args, index=None):
         "/work",
     ]
     if index:
-        command += ["--ro-bind", str(index.resolve()), "/work/index"]
+        command += ["--ro-bind", str((index / "flat.json").resolve()), "/work/index/flat.json"]
     env = {
         "PATH": os.environ["PATH"],
         "LANG": "C.UTF-8",

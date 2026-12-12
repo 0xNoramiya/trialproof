@@ -146,7 +146,7 @@ def check():
     return frozen
 
 
-def evaluate():
+def evaluate(resume=None):
     frozen = check()
     questions, _ = load(source("test")[0])
     if len(questions) != 500:
@@ -156,6 +156,23 @@ def evaluate():
         for p in Path("runs").glob("tp-*/manifest.json")
         if read(p).get("purpose") == "frozen-test" and "batch" not in read(p)
     ]
+    if resume:
+        from .resume import restart, stopped
+
+        original, old = stopped(resume)
+        index = Path("runs") / old["index"]
+        with restart(index):
+            results = batch(
+                index,
+                "test",
+                sorted(questions),
+                {"test": frozen["selection"]["setting"]},
+                frozen["arms"],
+                "frozen-test",
+                resume=(original, old),
+            )
+        replay(results["test"])
+        return
     if previous and not os.environ.get("RERUN_REASON", "").strip():
         raise SystemExit(
             "Existing test attempt. Preserve it and set RERUN_REASON to disclose an independent rerun."
@@ -173,4 +190,6 @@ def evaluate():
 
 
 if __name__ == "__main__":
-    {"freeze": freeze, "check": check, "eval": evaluate}[sys.argv[1]]()
+    {"freeze": freeze, "check": check, "eval": evaluate, "resume": lambda: evaluate(sys.argv[2])}[
+        sys.argv[1]
+    ]()

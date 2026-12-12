@@ -38,3 +38,7 @@ eval:
 	$(PYTHON) -m trialproof.eval.freeze check
 	$(MAKE) data test doctor
 	$(PYTHON) -u -m trialproof.eval.freeze eval
+
+.PHONY: resume
+resume: models
+	$(PYTHON) -u -m trialproof.eval.freeze resume "$(RUN)"

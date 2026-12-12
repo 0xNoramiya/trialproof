@@ -4,6 +4,7 @@
   "provider": "loopback CPU",
   "temperature": 0,
   "max_output_tokens": 256,
+  "completion_timeout_seconds": 900,
   "rate_limit": "one local slot",
   "concurrency": 1,
   "cache": "prompt caching disabled",

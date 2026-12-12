@@ -122,9 +122,9 @@ def fresh_index(split, fixtures=(), bolt=17689, health=19092):
             docker("stop", index.name)
 
 
-def batch(index, split, ids, variants, arms, purpose):
+def batch(index, split, ids, variants, arms, purpose, *, resume=None):
     public, key = source(split)
-    q, _ = load(public)
+    q, sections = load(public)
     if (split == "test" and (len(ids) != 500 or set(ids) != q.keys())) or len(set(ids)) != len(ids):
         raise ValueError("scope mismatch")
     work = new()
@@ -138,6 +138,7 @@ def batch(index, split, ids, variants, arms, purpose):
         archive=DIGEST,
         revision=revision(),
         index=index.name,
+        flat_sha256=digest(index / "flat.json"),
         purpose=purpose,
         input_sha256=digest(public),
         sdk=SDK,
@@ -161,8 +162,13 @@ def batch(index, split, ids, variants, arms, purpose):
     scratch = work / "inference"
     scratch.mkdir()
     plan = {k: manifest[k] for k in ("ids", "arms", "variants")}
-    save(scratch / "plan.json", plan)
     try:
+        if resume:
+            from .resume import restore
+
+            plan["skip"] = restore(*resume, scratch, manifest, q, sections)
+            save(work / "manifest.json", manifest)
+        save(scratch / "plan.json", plan)
         with serving(work / "server.log"):
             isolated(public, scratch, "predict", index.name, index=index)
         manifest.update(

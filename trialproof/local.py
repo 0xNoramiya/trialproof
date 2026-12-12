@@ -26,7 +26,7 @@ def call(path, data=None):
         data=canonical(data).encode() if data is not None else None,
         headers={"Content-Type": "application/json"},
     )
-    with urlopen(req, timeout=180) as handle:
+    with urlopen(req, timeout=900 if path == "v1/chat/completions" else 180) as handle:
         return json.load(handle)
 
 
