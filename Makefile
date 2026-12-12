@@ -42,3 +42,7 @@ eval:
 .PHONY: resume
 resume: models
 	$(PYTHON) -u -m trialproof.eval.freeze resume "$(RUN)"
+
+.PHONY: resume-dev
+resume-dev: models
+	$(PYTHON) -u -c 'from trialproof.eval.pipeline import dev; import sys; dev(sys.argv[1])' "$(RUN)"

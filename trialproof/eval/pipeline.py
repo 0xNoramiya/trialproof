@@ -152,6 +152,9 @@ def batch(index, split, ids, variants, arms, purpose, *, resume=None):
         build_usd={arm: "0" for arm in arms},
         official=True,
     )
+    if split == "dev":
+        manifest["runner_revision"] = revision()
+        manifest["revision"] = read(index / "manifest.json")["revision"]
     if split == "test":
         manifest.update(
             freeze_sha256=digest(Path("configs/frozen.json")),
@@ -245,25 +248,69 @@ def strongest(candidates, arm):
     return min(candidates, key=rank)
 
 
-def dev():
-    with fresh_index("dev") as index:
+def dev(resume=None):
+    from .resume import restart, stopped
+
+    if resume:
+        from hashlib import sha256
+
+        from .freeze import hashes
+
+        parent, old = stopped(resume, "dev")
+        index = Path("runs") / old["index"]
+        for path, expected in hashes().items():
+            original = subprocess.check_output(["git", "show", old["revision"] + ":" + path])
+            if sha256(original).hexdigest() != expected:
+                raise ValueError("changed development inference source " + path)
+        context = restart(index, "dev")
+    else:
+        context = fresh_index("dev")
+    with context as node:
+        if not resume:
+            index = node
+
+        def stage(ids, variants, arms, purpose):
+            if resume:
+                stages = ["stratified", "dev-matrix", "full-dev"]
+                prior = stages.index(old["purpose"])
+                if stages.index(purpose) < prior:
+                    complete = [
+                        m
+                        for p in Path("runs").glob("tp-*/manifest.json")
+                        if (m := read(p)).get("index") == index.name
+                        and m.get("purpose") == purpose
+                        and "children" in m
+                        and m.get("status") == "complete"
+                    ]
+                    if (
+                        len(complete) != 1
+                        or complete[0]["variants"] != variants
+                        or complete[0]["ids"] != sorted(ids)
+                        or complete[0]["arms"] != arms
+                    ):
+                        raise ValueError("missing or inconsistent earlier dev stage")
+                    return dict(complete[0]["children"])
+                if purpose == old["purpose"]:
+                    return batch(index, "dev", ids, variants, arms, purpose, resume=(parent, old))
+            return batch(index, "dev", ids, variants, arms, purpose)
+
         config = read("configs/dev.json")
         qs, _ = load(source("dev")[0])
         sample = stratified(qs, config["smoke_size"], config["seed"])
-        runs = batch(index, "dev", sample, {"w1k8": spec(1, 8)}, ["V", "G", "F", "A"], "stratified")
+        runs = stage(sample, {"w1k8": spec(1, 8)}, ["V", "G", "F", "A"], "stratified")
         other = {
             f"w{w}k{k}": spec(w, k)
             for w in config["windows"]
             for k in config["top_k"]
             if (w, k) != (1, 8)
         }
-        runs.update(batch(index, "dev", sample, other, ["V", "G"], "dev-matrix"))
+        runs.update(stage(sample, other, ["V", "G"], "dev-matrix"))
         finalists = {strongest(runs, a) for a in ["V", "G"]}
         settings = {
             s: read(Path("runs") / runs[s] / "manifest.json")["setting"] for s in sorted(finalists)
         }
         # Both contenders get paired full-dev measurements on each finalist.
-        full = batch(index, "dev", sorted(qs), settings, ["V", "G", "F", "A"], "full-dev")
+        full = stage(sorted(qs), settings, ["V", "G", "F", "A"], "full-dev")
         best = strongest(full, "V")
         choice = {
             "matrix": runs,
