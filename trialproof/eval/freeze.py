@@ -18,7 +18,7 @@ from trialproof_audit import DIGEST
 
 from .forecast import forecast
 from .integrity import audit_records
-from .pipeline import batch, fresh_index, now, read, revision, source, strongest
+from .pipeline import batch, fresh_index, now, read, revision, source, spec, strongest
 from .report import digest, replay
 from .run import stratified
 
@@ -34,6 +34,8 @@ def inference_files():
             Path("configs/dev.json"),
             Path("trialproof_audit.py"),
             Path("trialproof/eval/run.py"),
+            Path("trialproof/eval/worker.py"),
+            Path("trialproof/eval/isolation.py"),
             *(
                 p
                 for p in Path("trialproof").glob("*.py")
@@ -84,12 +86,22 @@ def validate_dev(selection):
                 or m["split"] != "dev"
                 or sorted(m["ids"]) != sorted(expected)
                 or m["revision"] != selection["revision"]
-                or m["setting"]["limit"] != config["evidence_tokens"][0]
+                or m["setting"]
+                != spec(m["setting"]["width"], m["setting"]["k"], config["evidence_tokens"][0])
+                or m["archive"] != DIGEST
+                or m["model"] != read("configs/local.json")
+                or m["sdk"] != SDK
+                or m["node"] != NODE
+                or m["input_sha256"] != digest(source("dev")[0])
+                or m["key_sha256"] != digest(source("dev")[1])
                 or variant != f"w{m['setting']['width']}k{m['setting']['k']}"
                 or (candidates is full and set(m["arms"]) != {"V", "G", "F", "A"})
             ):
                 raise ValueError("inconsistent dev run")
             audit_records(run, m)
+            # Reproduce every candidate score, including non-finalists that
+            # could otherwise have changed which settings were selected.
+            replay(run.name)
     if set(full) != {strongest(matrix, a) for a in ("V", "G")}:
         raise ValueError("missing finalist")
     best = strongest(full, "V")
@@ -117,7 +129,6 @@ def freeze():
     selection = read(selections[-1])
     validate_dev(selection)
     run = Path("runs") / selection["run"]
-    replay(run.name)
     contract = {
         **fingerprint(),
         "selection": selection,
@@ -141,6 +152,18 @@ def check():
     for key, value in fingerprint().items():
         if frozen.get(key) != value:
             raise ValueError("changed frozen inputs: " + key)
+    choice = frozen["selection"]
+    setting = choice["setting"]
+    width, k = setting["width"], setting["k"]
+    config = frozen["settings"]
+    if (
+        width not in config["windows"]
+        or k not in config["top_k"]
+        or setting != spec(width, k, config["evidence_tokens"][0])
+        or choice["selection"] != f"w{width}k{k}"
+        or choice["run"] != choice["full"][choice["selection"]]
+    ):
+        raise ValueError("invalid frozen selection")
     if frozen["arms"] != ["V", "G", "F", "A"]:
         raise ValueError("arm set changed")
     return frozen
@@ -148,6 +171,9 @@ def check():
 
 def evaluate(resume=None):
     frozen = check()
+    committed = subprocess.check_output(["git", "show", "HEAD:" + str(FROZEN)])
+    if committed != FROZEN.read_bytes():
+        raise ValueError("frozen configuration differs from the committed evaluation")
     questions, _ = load(source("test")[0])
     if len(questions) != 500:
         raise ValueError("unexpected test size")

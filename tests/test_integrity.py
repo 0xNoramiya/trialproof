@@ -82,3 +82,25 @@ class Integrity(unittest.IsolatedAsyncioTestCase):
             self.assertRaises(ValueError),
         ):
             validate_dev({"full": {}, "matrix": {}})
+
+    def test_freeze_rejects_modified_arm_or_budget(self):
+        from trialproof.eval.freeze import check
+        from trialproof.eval.pipeline import spec
+
+        contract = fingerprint()
+        selection = dict(setting=spec(1, 8), full={"w1k8": "run"}, run="run", selection="w1k8")
+        contract.update(selection=selection, arms=["V", "G", "F", "A"])
+        with TemporaryDirectory() as temp:
+            path = Path(temp) / "frozen.json"
+            with patch("trialproof.eval.freeze.FROZEN", path):
+                path.write_text(json.dumps(contract))
+                self.assertEqual(check()["arms"], contract["arms"])
+                contract["arms"].pop()
+                path.write_text(json.dumps(contract))
+                with self.assertRaisesRegex(ValueError, "arm set"):
+                    check()
+                contract["arms"].append("A")
+                selection["setting"]["limit"] = 100
+                path.write_text(json.dumps(contract))
+                with self.assertRaisesRegex(ValueError, "invalid frozen selection"):
+                    check()
