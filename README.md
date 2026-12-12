@@ -11,9 +11,11 @@ The archive audit and real SelfGraph → HydraDB gate passed. A two-claim develo
 | Diagnostic | Dense V | Graph G |
 |---|---:|---:|
 | Correct / expected | 1 / 2 | 1 / 2 |
-| Cited TP / FP / FN | 25 / 0 / 6 | 25 / 0 / 6 |
-| Evidence micro-F1 | 0.8929 | 0.8929 |
+| Cited TP / FP / FN | 31 / 0 / 0 | 31 / 0 / 0 |
+| Evidence micro-F1 | 1.0000 | 1.0000 |
 | Retrieval recall | 1.0000 | 1.0000 |
+
+The [latest fixture replay](runs/replay-f5db135655944e968d6516cf260aa2a3/report.md) matched the scored predictions. Including cohort descriptions and treatment qualifiers improved evidence F1 from 0.8929 to 1.0000 on these two development fixtures. Both systems received the same deterministic checks. These figures do not establish a graph advantage.
 
 For the first example, Results rows 10 and 17 of NCT00066573 give 88% and 89%. The absolute difference is one percentage point. The intervals 87–89 and 88–90 are separate. No clinical superiority or significance follows from the displayed difference. In NCT01998906, the first intervention describes cycles 1–17. The second lists 1–10. The official dev key says Entailment for the 17-cycle claim about both cohorts. TrialProof's forced comparison scored a loss. The review layer flags the unconfirmed later cycles. Missing documentation does not prove that later cycles never occurred.
 
@@ -35,7 +37,7 @@ An existing original ZIP works with `make data ARCHIVE=/absolute/path/Complete_d
 
 - Dense retrieval uses [all-MiniLM-L6-v2 at c9745ed](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/tree/c9745ed1d9f207416be6d2e6f8de32d1f16199bf), the FP32 ONNX export, masked mean pooling and exact cosine ranking with NumPy. The local tokenizer truncates individual embedding inputs at 256 tokens. Original evidence rows stay intact.
 - [SelfGraph 0.3.0](https://pypi.org/project/selfgraph/0.3.0/) invokes the [custom text extractor](https://github.com/hydra-db/selfgraph/blob/main/docs/inserting.md) inside insert.text. Deterministic parsing costs no chat calls. [HydraDB 0.5.0](https://github.com/hydra-db/hydradb#run-with-docker) persists the resulting facts. The graph arm follows live neighbor links and verifies source payloads. The ablation uses only flat returned facts and rows.
-- The verifier is [Qwen3-1.7B Q4_K_M](https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/tree/d7f544eead698dbd1f15126ef60b45a1e1933222) on [llama.cpp b13171](https://github.com/ggml-org/llama.cpp/releases/tag/b13171). SHA-256 checksums and URLs live in [models.py](trialproof/models.py). The local model runs at temperature zero with seed 42, thinking disabled, 16,384 context tokens, up to 256 output tokens, one server slot and at most one retry. Token counts come from llama.cpp. A fresh run can vary.
+- The verifier is [Qwen3-1.7B Q4_K_M](https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/tree/d7f544eead698dbd1f15126ef60b45a1e1933222) on [llama.cpp b13171](https://github.com/ggml-org/llama.cpp/releases/tag/b13171). SHA-256 checksums and URLs live in [models.py](trialproof/models.py). The local model runs at temperature zero with seed 42, thinking disabled, 16,384 context tokens, up to 256 output tokens, one server slot, a 900-second completion timeout and at most one retry. Token counts come from llama.cpp. A fresh run can vary.
 - [Local pricing](configs/local.json) is USD 0 per million input, cached input and output tokens, with MAX_USD=0. This reflects no external API bill. CPU time is recorded separately. Hardware and electricity have no assigned dollar price. There is no API break-even calculation when both paths are free of API charges.
 
 ## Reproducing a comparison
