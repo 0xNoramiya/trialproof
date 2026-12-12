@@ -1,0 +1,176 @@
+"""Dev-derived immutable evaluation contract. Never choose a test run by score."""
+
+import json
+import os
+import re
+import subprocess
+import sys
+from hashlib import sha256
+from pathlib import Path
+
+from trialproof.contracts import canonical
+from trialproof.graph.extract import SCHEMA, VERSION
+from trialproof.graph.store import NODE, SDK
+from trialproof.models import artifacts
+from trialproof.snapshot import load
+from trialproof.verify import PROMPT
+from trialproof_audit import DIGEST
+
+from .forecast import forecast
+from .integrity import audit_records
+from .pipeline import batch, fresh_index, now, read, revision, source, strongest
+from .report import digest, replay
+from .run import stratified
+
+FROZEN = Path("configs/frozen.json")
+
+
+def inference_files():
+    return sorted(
+        [
+            Path("pyproject.toml"),
+            Path("uv.lock"),
+            Path("configs/local.json"),
+            Path("configs/dev.json"),
+            Path("trialproof_audit.py"),
+            Path("trialproof/eval/run.py"),
+            *(
+                p
+                for p in Path("trialproof").glob("*.py")
+                if p.name not in {"review.py", "doctor.py"}
+            ),
+            *Path("trialproof/graph").glob("*.py"),
+        ]
+    )
+
+
+def hashes():
+    return {str(p): digest(p) for p in inference_files()}
+
+
+def fingerprint():
+    return {
+        "files": hashes(),
+        "archive": DIGEST,
+        "prompt": PROMPT,
+        "prompt_sha256": sha256(PROMPT.encode()).hexdigest(),
+        "schema": SCHEMA,
+        "parser": VERSION,
+        "sdk": SDK,
+        "node": NODE,
+        "artifacts": {name: sha for name, (_, sha) in artifacts().items()},
+        "settings": read("configs/dev.json"),
+        "pricing": read("configs/local.json"),
+    }
+
+
+def validate_dev(selection):
+    full = selection["full"]
+    matrix = selection["matrix"]
+    config = read("configs/dev.json")
+    questions, _ = load(source("dev")[0])
+    if len(questions) != 200 or set(matrix) != {
+        f"w{w}k{k}" for w in config["windows"] for k in config["top_k"]
+    }:
+        raise ValueError("incomplete dev selection")
+    for candidates, expected in ((matrix, stratified(questions)), (full, list(questions))):
+        for variant, name in candidates.items():
+            if not re.fullmatch(r"tp-[0-9a-f]{32}-w\d+k\d+", name):
+                raise ValueError("invalid dev run name")
+            run = Path("runs") / name
+            m = read(run / "manifest.json")
+            if (
+                m["status"] != "complete"
+                or m["split"] != "dev"
+                or sorted(m["ids"]) != sorted(expected)
+                or m["revision"] != selection["revision"]
+                or m["setting"]["limit"] != config["evidence_tokens"][0]
+                or variant != f"w{m['setting']['width']}k{m['setting']['k']}"
+                or (candidates is full and set(m["arms"]) != {"V", "G", "F", "A"})
+            ):
+                raise ValueError("inconsistent dev run")
+            audit_records(run, m)
+    if set(full) != {strongest(matrix, a) for a in ("V", "G")}:
+        raise ValueError("missing finalist")
+    best = strongest(full, "V")
+    if (
+        best != selection["selection"]
+        or full[best] != selection["run"]
+        or read(Path("runs") / full[best] / "manifest.json")["setting"] != selection["setting"]
+    ):
+        raise ValueError("strongest vector setting required")
+    # A later change to report rendering must not silently change tuned inference.
+    for path, sha in hashes().items():
+        blob = subprocess.check_output(["git", "show", selection["revision"] + ":" + path])
+        if sha256(blob).hexdigest() != sha:
+            raise ValueError("inference differs from dev: " + path)
+
+
+def freeze():
+    if FROZEN.exists():
+        check()
+        print("Existing immutable freeze verified")
+        return
+    selections = sorted(Path("runs").glob("tp-*/selection.json"), key=lambda p: p.stat().st_mtime)
+    if not selections:
+        raise SystemExit("Full dev selection required before freeze")
+    selection = read(selections[-1])
+    validate_dev(selection)
+    run = Path("runs") / selection["run"]
+    replay(run.name)
+    contract = {
+        **fingerprint(),
+        "selection": selection,
+        "revision": revision(),
+        "created": now(),
+        "arms": ["V", "G", "F", "A"],
+        "forecast": forecast(run),
+        "paired_forecast": forecast(run, ("V", "G")),
+        "dev_metrics": read(run / "report/metrics.json"),
+    }
+    with FROZEN.open("x") as out:
+        out.write(json.dumps(contract, indent=2, sort_keys=True) + "\n")
+    FROZEN.chmod(0o444)
+    print("Frozen", digest(FROZEN), canonical(contract["forecast"]))
+
+
+def check():
+    if not FROZEN.is_file():
+        raise SystemExit("No evaluation freeze. Run full dev and freeze first.")
+    frozen = read(FROZEN)
+    for key, value in fingerprint().items():
+        if frozen.get(key) != value:
+            raise ValueError("changed frozen inputs: " + key)
+    if frozen["arms"] != ["V", "G", "F", "A"]:
+        raise ValueError("arm set changed")
+    return frozen
+
+
+def evaluate():
+    frozen = check()
+    questions, _ = load(source("test")[0])
+    if len(questions) != 500:
+        raise ValueError("unexpected test size")
+    previous = [
+        p
+        for p in Path("runs").glob("tp-*/manifest.json")
+        if read(p).get("purpose") == "frozen-test" and "batch" not in read(p)
+    ]
+    if previous and not os.environ.get("RERUN_REASON", "").strip():
+        raise SystemExit(
+            "Existing test attempt. Preserve it and set RERUN_REASON to disclose an independent rerun."
+        )
+    with fresh_index("test") as index:
+        results = batch(
+            index,
+            "test",
+            sorted(questions),
+            {"test": frozen["selection"]["setting"]},
+            frozen["arms"],
+            "frozen-test",
+        )
+    replay(results["test"])
+
+
+if __name__ == "__main__":
+    {"freeze": freeze, "check": check, "eval": evaluate}[sys.argv[1]]()

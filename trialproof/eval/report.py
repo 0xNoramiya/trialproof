@@ -11,6 +11,7 @@ from uuid import uuid4
 from trialproof.contracts import canonical
 from trialproof.snapshot import load
 
+from .analysis import analyze, tables
 from .integrity import audit_records
 from .official import evaluate
 from .score import measure, paired
@@ -73,6 +74,7 @@ def report(run, questions, gold, destination, replay=False):
             writer.writerow(
                 [uid, q.kind, q.section, outcomes[uid], *[int(correct[a][uid]) for a in arms]]
             )
+    analyze(questions, gold, traces, outcomes, destination)
     (destination / "metrics.json").write_text(canonical(data))
     title = "Replay" if replay else "Scored predictions"
     lines = [
@@ -95,6 +97,7 @@ def report(run, questions, gold, destination, replay=False):
         f"Paired 95% interval {p['ci95_pp']} from {p['components']} trial components "
         "(10,000 draws, seed 42)." + (" Few clusters, unstable interval." if p["unstable"] else ""),
     ]
+    lines.extend(tables(data, manifest))
     (destination / "report.md").write_text("\n".join(lines) + "\n")
     return data
 
@@ -111,7 +114,7 @@ def replay(name):
     source, key = base / "public" / (split + ".sqlite"), base / "scorer" / (split + ".json")
     if digest(source) != manifest["input_sha256"] or digest(key) != manifest["key_sha256"]:
         raise ValueError("input changed")
-    audit_records(root,manifest)
+    audit_records(root, manifest, replay=True)
     questions, _ = load(source)
     ids = manifest["ids"]
     if split == "test" and (len(ids) != 500 or set(ids) != questions.keys()):

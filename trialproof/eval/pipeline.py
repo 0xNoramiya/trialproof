@@ -60,6 +60,16 @@ def spec(width, k, limit=2048):
 
 @contextmanager
 def serving(log):
+    import fcntl
+
+    with Path("runs/llama.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        with _serving(log):
+            yield
+
+
+@contextmanager
+def _serving(log):
     try:
         Llama()
     except OSError:
@@ -140,6 +150,11 @@ def batch(index, split, ids, variants, arms, purpose):
         build_usd={arm: "0" for arm in arms},
         official=True,
     )
+    if split == "test":
+        manifest.update(
+            freeze_sha256=digest(Path("configs/frozen.json")),
+            rerun_reason=os.getenv("RERUN_REASON"),
+        )
     save(work / "manifest.json", manifest)
     print("Starting", purpose, work, flush=True)
     # Only the plan, flat SDK return values, and public inputs may enter inference.
@@ -170,8 +185,9 @@ def batch(index, split, ids, variants, arms, purpose):
             run = Path("runs") / (work.name + "-" + name)
             (scratch / name).rename(run)
             sub = {**manifest, "setting": setting, "batch": work.name}
+            sub["prediction_hashes"] = {a: digest(run / f"{a}.jsonl") for a in arms}
             save(run / "manifest.json", sub)
-            audit_records(run,sub)
+            audit_records(run, sub)
             report(run, selected, gold, run / "report")
             sub.update(status="complete", finished=now())
             save(run / "manifest.json", sub)

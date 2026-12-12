@@ -29,3 +29,12 @@ smoke: data models
 .PHONY: dev
 dev: data models
 	$(PYTHON) -u -c 'from trialproof.eval.pipeline import dev; dev()'
+
+.PHONY: freeze eval
+freeze: test
+	$(PYTHON) -m trialproof.eval.freeze freeze
+eval:
+	$(MAKE) setup
+	$(PYTHON) -m trialproof.eval.freeze check
+	$(MAKE) data test doctor
+	$(PYTHON) -u -m trialproof.eval.freeze eval
