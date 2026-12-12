@@ -18,6 +18,7 @@ from trialproof.models import server
 from trialproof.snapshot import load
 from trialproof_audit import DIGEST
 
+from .forecast import forecast
 from .integrity import audit_records, register
 from .isolation import isolated
 from .report import digest, report
@@ -273,4 +274,7 @@ def dev():
             "revision": read(Path("runs") / full[best] / "manifest.json")["revision"],
         }
         save(Path("runs") / full[best] / "selection.json", choice)
-        print(canonical(choice))
+        run = Path("runs") / full[best]
+        estimates = {"all": forecast(run), "paired": forecast(run, ("V", "G"))}
+        save(run / "forecast.json", estimates)
+        print(canonical(choice), canonical(estimates))

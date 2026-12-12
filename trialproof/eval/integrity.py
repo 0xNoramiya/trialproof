@@ -67,6 +67,40 @@ def check_trace(q, sections, trace, *, replay=False):
             raise ValueError("invalid cited answer")
 
 
+def check_retrieval(q, sections, record, setting, flat=None):
+    """Verify the logged retrieval experiment independently of answer correctness."""
+    sources = dict(zip(q.roles, scoped(q, sections)))
+    arm = record["arm"]
+    seen = {r["key"] for r in record["retrieved"]}
+    omitted = {
+        role: [i for i in range(len(s.rows)) if s.row(i) not in seen] for role, s in sources.items()
+    }
+    if record["omitted"] != omitted:
+        raise ValueError("incorrect omission log")
+    if arm == "F":
+        if record["seeds"] or any(omitted.values()):
+            raise ValueError("full section arm incomplete")
+    elif record["tokens"] > setting["limit"] or len(record["seeds"]) > setting["k"]:
+        raise ValueError("retrieval ceiling exceeded")
+    if arm == "G" and set(record["paths"]) != set(q.roles):
+        raise ValueError("missing traversal role")
+    for seed in record["seeds"]:
+        source = sources[seed["role"]]
+        keys = {source.row(i) for i in seed["positions"]}
+        if seed["binding"] is not None:
+            if arm != "A" or seed["key"] != seed["binding"]:
+                raise ValueError("unexpected binding seed")
+        elif seed["key"] not in keys:
+            raise ValueError("foreign dense seed")
+    if flat is not None:
+        for fid, fact in record["bindings"].items():
+            expected = flat[fact["section"]][fid]
+            if fact != {**expected, "role": fact["role"]}:
+                raise ValueError("binding differs from SelfGraph extraction")
+    if not 1 <= len(record["attempts"]) <= 2:
+        raise ValueError("incorrect attempt count")
+
+
 def audit_records(run, manifest, *, replay=False):
     public = Path("data") / manifest["archive"] / "public" / (manifest["split"] + ".sqlite")
     if sha256(public.read_bytes()).hexdigest() != manifest["input_sha256"]:
@@ -76,6 +110,13 @@ def audit_records(run, manifest, *, replay=False):
         len(questions) != 500 or sorted(questions) != sorted(manifest["ids"])
     ):
         raise ValueError("test scope mismatch")
+    seed_log = {}
+    flat = None
+    if manifest.get("flat_sha256") and not replay:
+        flatfile = run.parent / manifest["index"] / "flat.json"
+        if sha256(flatfile.read_bytes()).hexdigest() != manifest["flat_sha256"]:
+            raise ValueError("flat index changed")
+        flat = json.loads(flatfile.read_text())
     for arm in manifest["arms"]:
         if (
             "prediction_hashes" in manifest
@@ -93,6 +134,11 @@ def audit_records(run, manifest, *, replay=False):
             if json.loads((run / "traces" / f"{uid}-{arm}.json").read_text()) != record:
                 raise ValueError("trace and terminal disagree")
             check_trace(questions[uid], sections, record, replay=replay)
+            check_retrieval(questions[uid], sections, record, manifest["setting"], flat)
+            if arm in {"V", "G"}:
+                keys = [(h["role"], h["key"], h["positions"]) for h in record["seeds"]]
+                if keys != seed_log.setdefault(uid, keys):
+                    raise ValueError("V/G seeds differ")
         if sorted(seen) != sorted(manifest["ids"]):
             raise ValueError("missing terminal")
 

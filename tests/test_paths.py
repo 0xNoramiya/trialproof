@@ -122,3 +122,71 @@ class Paths(unittest.IsolatedAsyncioTestCase):
         found, _ = await walk(mock_reads(s), s, [2])
         with self.assertRaises(ValueError):
             pack(question(), EVENTS, [], len, 9000, {"Primary": found})
+
+    async def test_reconnect_only_for_graph_request(self):
+        from contextlib import asynccontextmanager
+        from unittest.mock import patch
+
+        from selfgraph.errors import StoreError
+
+        from trialproof.eval.worker import request
+
+        opened = []
+
+        @asynccontextmanager
+        async def connect(name):
+            client = mock_reads(EVENTS[T1, NAME])
+            if not opened:
+                client.neighbors.side_effect = StoreError("expired")
+            opened.append(name)
+            yield client, None
+
+        provider = Fake(*(answer([EVENTS[T1, NAME].row(2)]) for _ in range(3)))
+        provider.count = len
+        with patch("trialproof.eval.worker.connect", connect):
+            for arm in ("V", "G", "F"):
+                result = await request(
+                    "fixture",
+                    arm,
+                    question(),
+                    EVENTS,
+                    Index(EVENTS, fake_encode, 1),
+                    provider,
+                    budget(),
+                    None,
+                    {"k": 8, "limit": 3000, "depth": 4, "cap": 256},
+                )
+                self.assertIsNotNone(result["result"])
+                if arm == "G":
+                    self.assertEqual(result["graph_errors"], ["StoreError"])
+        self.assertEqual(opened, ["fixture", "fixture"])
+        self.assertEqual(len(provider.messages), 3)
+
+    async def test_arm_integrity_controls(self):
+        from trialproof.eval.integrity import check_retrieval
+
+        q = question()
+        s = EVENTS[T1, NAME]
+        spec = {"k": 4, "limit": 3000}
+        for arm in ("F", "G"):
+            trace = await predict(
+                q,
+                EVENTS,
+                arm,
+                Index(EVENTS, fake_encode, 1),
+                Fake(answer([s.row(2)])),
+                budget(),
+                len,
+                graph=mock_reads(s),
+                **spec,
+            )
+            check_retrieval(q, EVENTS, trace, spec)
+            if arm == "G":
+                with self.assertRaises(ValueError):
+                    check_retrieval(q, EVENTS, trace, {"k": 4, "limit": 10})
+                trace["paths"] = {}
+            else:
+                missing = trace["retrieved"].pop()
+                trace["omitted"]["Primary"].append(missing["index"])
+            with self.assertRaises(ValueError):
+                check_retrieval(q, EVENTS, trace, spec)
