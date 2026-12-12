@@ -37,7 +37,7 @@ def setup():
                 raise ValueError("checksum mismatch for "+name)
         if temp!=path:
             temp.rename(path)
-        if name.endswith(".tar.gz"):
+        if name.endswith(".tar.gz") and not (ROOT/SERVER/"llama-server").is_file():
             with tarfile.open(path) as archive:
                 archive.extractall(ROOT,filter="data")
         print("Verified",name)
