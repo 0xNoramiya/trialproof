@@ -110,3 +110,10 @@ Exploratory version 2 dev build finished at 400 sections, 6,654 rows, 5,570 boun
 - Added `benchmark/` (reproduction entry point and run record), an MIT license, and a public repository at https://github.com/0xNoramiya/trialproof. No test-split prediction, label or score has been produced.
 - Stratified dev stage complete at 08:4x SGT. Child `tp-ab267e6d201541b7a121e5b4270994d2-w1k8`: V 13/32, G 17/32, F 13/32, A 12/32. Evidence micro-F1 V 0.480, G 0.599, A 0.585. G−V +12.5 pp, paired 95% CI −7.7 to +32.3 (21 clusters), not significant. Official NLI F1 V 0.487, G 0.444. V and F identical on this sample. Zero invalid terminals and zero timeouts. Replay `replay-3d44e13ba54b41adabe94f9178f40c76` reproduced metrics.json byte for byte. GPU-served calls averaged about 3–9 s. The dev-matrix sweep `tp-4d150cb5398642b48a33cc5c9d223570` started automatically.
 - Dev-matrix `tp-4d150cb5398642b48a33cc5c9d223570` complete: G 17/32 at all four settings, V 12–13/32. Full dev `tp-c3abf13392b74864b96257f2c5886b6b` started at w1k8 (800 calls).
+
+### 09:30 SGT · Static review and benchmark interface
+
+- Rebuilt the landing page and review workspace against the 34 recorded development checks. The 32-claim comparison and two fixtures remain separate. No changes to the verifier, scoring, ingestion or evaluation runs.
+- `make test` passed 43 tests. `node tests/site.cjs` passed with Playwright and Chromium, covering 34 reviews and 413 graph paths. Five views fit at 43 widths from 320 to 1920 px. Automated axe scans reported no violations in ten states at both 320 and 1440 px.
+- Verified a fresh public demo restore and a temporary export using the default `make site` inputs. All 36 check and report files match byte for byte. The index matches after excluding the generation timestamp. No model calls or inference charges.
+- [Preview and reproduction guide](docs/site.md). No production deployment performed. A release needs the complete frontend including the new modules, local fonts and artwork, plus the generated data directory.

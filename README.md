@@ -4,13 +4,19 @@ A citation tells a reviewer which record to open. TrialProof checks whether the 
 
 **[Open the TrialProof tool](https://trialproof.vercel.app)** · [Benchmark harness](benchmark/README.md) · [Runs behind each number](benchmark/results.md) · [Progress log](STATUS.md) · [Implementation brief](TRIALPROOF.md) · MIT license
 
-TrialProof is a claim checker for clinical-trial evidence. Pick a trial and section, enter a claim, and it returns a verdict grounded in the exact source rows, the HydraDB path that connects the number to its arm, outcome and time point, and an evidence note to copy into a review. Anything it cannot ground is marked **Needs review** for a human.
+## Explore a recorded review
 
-![A check result: the 13.2% claim is contradicted by the cited rows, which report 88% and 89%](docs/check-result.png)
+Run `make demo` and open [the local preview](http://127.0.0.1:4173/). On a fresh checkout this downloads and verifies the public recordings. The preview runs with Python 3 and Make, without models or Docker.
 
-![The stored HydraDB edges the graph arm followed: trial section to arm, reported value, outcome and time frame](docs/graph-path.png)
+![TrialProof landing page with interactive Claim, Evidence and Verdict controls](docs/landing.webp)
 
-The hosted tool replays the 34 checks recorded on the NLI4CT dev snapshot, step by step and with their real counts and timings. It never invents a verdict for a claim it hasn't run. New claims run on the local engine (HydraDB node + verifier), described below.
+Choose **Walkthrough** to trace a claim about a 13.2% difference to the two five-year survival estimates. Select an estimate to read the original source row. Open the review to inspect the SelfGraph paths stored in HydraDB, compare retrieval methods and export a Markdown evidence note.
+
+![A recorded review of the 13.2% claim showing estimates of 88% and 89%](docs/check-result.png)
+
+![A stored graph path connecting the trial, treatment arm, observation, outcome, time and cited rows](docs/graph-path.png)
+
+The static site replays 34 recorded checks from the 2023 NLI4CT development snapshot. It cannot evaluate a new claim. The [preview guide](docs/site.md) covers mobile, data provenance, running the browser suite and rebuilding the site from local artifacts. For the verification engine, see [local installation](#local-installation).
 
 ## Current evidence
 

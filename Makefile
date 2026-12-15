@@ -54,3 +54,11 @@ site:
 	$(PYTHON) -m trialproof.web.export --out site --note '$(SITE_NOTE)' $(SITE_RUNS)
 deploy-site: site
 	cd site && vercel deploy --prod --yes
+
+# Static, replay-only preview. Never starts a verifier or replaces a local export.
+.PHONY: demo demo-data
+PORT ?= 4173
+demo-data:
+	python3 scripts/demo_data.py
+demo: demo-data
+	python3 -m http.server $(PORT) --bind 127.0.0.1 --directory site

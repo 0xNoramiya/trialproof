@@ -1,153 +1,256 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>TrialProof — Clinical evidence verification</title>
-  <meta name="description" content="Check clinical claims against the trial rows behind them. Explore recorded reviews, inspect SelfGraph paths in HydraDB and compare retrieval methods on NLI4CT 2023.">
-  <meta name="theme-color" content="#fafbf7">
-  <link rel="icon" href="mark.svg" type="image/svg+xml">
-  <link rel="preload" href="fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="fonts/ibm-plex-mono.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="cell.webp" as="image">
-  <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="workspace.css">
-  <script src="app.js" type="module"></script>
-</head>
-<body>
-<svg aria-hidden="true" class="sprite" xmlns="http://www.w3.org/2000/svg">
-  <symbol id="right" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
-  <symbol id="out" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
-  <symbol id="down" viewBox="0 0 24 24"><path d="M12 4v16m7-7-7 7-7-7"/></symbol>
-  <symbol id="wave" viewBox="0 0 24 24"><path d="M1 12h6l3-10 5 20 3-10h5"/></symbol>
-  <symbol id="source" viewBox="0 0 24 24"><path d="M5 2H15L20 7V22H5Z M14 2v6h6M9 12h7m-7 5h5"/></symbol>
-  <symbol id="nodes" viewBox="0 0 24 24"><circle cx="5" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8 10.5 7-4M8 13.5l7 4"/></symbol>
-  <symbol id="check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="m7.5 12 3 3 6-6"/></symbol>
-  <symbol id="play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4Z" fill="currentColor" stroke-width="1.2"/></symbol>
-  <symbol id="github" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .5a11.8 11.8 0 0 0-3.73 23c.59.11.81-.25.81-.57l-.01-2.2c-3.29.71-3.98-1.4-3.98-1.4-.54-1.37-1.32-1.74-1.32-1.74-1.08-.74.08-.72.08-.72 1.19.08 1.81 1.22 1.81 1.22 1.06 1.81 2.77 1.29 3.45.98.1-.76.41-1.28.75-1.58-2.63-.3-5.4-1.32-5.4-5.89 0-1.3.46-2.36 1.22-3.2-.12-.3-.53-1.51.12-3.15 0 0 1-.32 3.25 1.22a11.35 11.35 0 0 1 5.92 0C17.22 4.93 18.21 5.25 18.21 5.25c.65 1.64.24 2.85.12 3.15a4.56 4.56 0 0 1 1.22 3.2c0 4.58-2.78 5.58-5.41 5.88.43.38.8 1.1.8 2.22l-.02 3.23c0 .32.22.69.82.57A11.8 11.8 0 0 0 12 .5Z"/></symbol>
-</svg>
-<a class="skip button" href="#main">Skip to content</a>
-<header class="top">
-  <div class="wrap top-inner">
-    <a class="brand" href="#/"><img src="mark.svg" width="34" height="34" alt="">TrialProof</a>
-    <nav id="nav" aria-label="Primary">
-      <a href="#how">How it works</a>
-      <a href="#/evaluation" data-nav="evaluation">Benchmark</a>
-      <a href="#/local" data-nav="local">Run locally</a>
-      <a class="mobile-repo" href="https://github.com/0xNoramiya/trialproof">GitHub <svg class="icon"><use href="#out"/></svg></a>
-    </nav>
-    <div class="top-actions">
-      <a class="repo" href="https://github.com/0xNoramiya/trialproof"><svg class="icon"><use href="#github"/></svg>GitHub</a>
-      <a class="button" href="#/check" id="open-demo">Open demo <svg class="icon"><use href="#out"/></svg></a>
-      <button class="menu" aria-label="Navigation menu" aria-expanded="false" aria-controls="nav"><svg class="icon" viewBox="0 0 24 24"><path d="M2 8h20M2 16h20"/></svg></button>
-    </div>
-  </div>
-</header>
-<main id="main" tabindex="-1">
-  <div id="landing">
-    <section class="hero" aria-labelledby="headline">
-      <div class="wrap hero-inner">
-        <div class="intro">
-          <p class="eyebrow"><svg class="icon"><use href="#wave"/></svg>Clinical evidence verification</p>
-          <h1 id="headline">Verify clinical claims<br><em>at the source.</em></h1>
-          <p class="pitch">TrialProof traces each claim to the exact rows in clinical trial records so your team can catch discrepancies before sign-off.</p>
-          <div class="buttons">
-            <a class="button" href="#/check/1adc970c-d433-44d0-aa09-d3834986f7a2" data-example>Explore demo <svg class="icon"><use href="#right"/></svg></a>
-            <a class="button outline" href="#how"><svg class="icon"><use href="#play"/></svg>How it works</a>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>TrialProof — Clinical evidence verification</title>
+    <meta
+      name="description"
+      content="Check clinical claims against the trial rows behind them. Explore recorded reviews, inspect SelfGraph paths in HydraDB and compare retrieval methods on NLI4CT 2023."
+    />
+    <meta name="theme-color" content="#fafbf7" />
+    <link rel="icon" href="mark.svg" type="image/svg+xml" />
+    <link rel="preload" href="fonts/geist.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="fonts/ibm-plex-mono.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="modulepreload" href="common.js" />
+    <link rel="modulepreload" href="source.js" />
+    <link rel="modulepreload" href="review.js" />
+    <link rel="modulepreload" href="library.js" />
+    <link rel="modulepreload" href="home.js" />
+    <link rel="modulepreload" href="benchmark.js" />
+    <script src="start.js"></script>
+    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="workspace.css" />
+    <script src="app.js" type="module"></script>
+  </head>
+  <body>
+    <svg aria-hidden="true" class="sprite" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="right" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7" /></symbol>
+      <symbol id="out" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13" /></symbol>
+      <symbol id="down" viewBox="0 0 24 24"><path d="M12 4v16m7-7-7 7-7-7" /></symbol>
+      <symbol id="wave" viewBox="0 0 24 24"><path d="M1 12h6l3-10 5 20 3-10h5" /></symbol>
+      <symbol id="source" viewBox="0 0 24 24"><path d="M5 2H15L20 7V22H5Z M14 2v6h6M9 12h7m-7 5h5" /></symbol>
+      <symbol id="nodes" viewBox="0 0 24 24">
+        <circle cx="5" cy="12" r="3" />
+        <circle cx="18" cy="5" r="3" />
+        <circle cx="18" cy="19" r="3" />
+        <path d="m8 10.5 7-4M8 13.5l7 4" />
+      </symbol>
+      <symbol id="check" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9.5" />
+        <path d="m7.5 12 3 3 6-6" />
+      </symbol>
+      <symbol id="play" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="10" />
+        <path d="m10 8 6 4-6 4Z" fill="currentColor" stroke-width="1.2" />
+      </symbol>
+      <symbol id="github" viewBox="0 0 24 24">
+        <path
+          fill="currentColor"
+          stroke="none"
+          d="M12 .5a11.8 11.8 0 0 0-3.73 23c.59.11.81-.25.81-.57l-.01-2.2c-3.29.71-3.98-1.4-3.98-1.4-.54-1.37-1.32-1.74-1.32-1.74-1.08-.74.08-.72.08-.72 1.19.08 1.81 1.22 1.81 1.22 1.06 1.81 2.77 1.29 3.45.98.1-.76.41-1.28.75-1.58-2.63-.3-5.4-1.32-5.4-5.89 0-1.3.46-2.36 1.22-3.2-.12-.3-.53-1.51.12-3.15 0 0 1-.32 3.25 1.22a11.35 11.35 0 0 1 5.92 0C17.22 4.93 18.21 5.25 18.21 5.25c.65 1.64.24 2.85.12 3.15a4.56 4.56 0 0 1 1.22 3.2c0 4.58-2.78 5.58-5.41 5.88.43.38.8 1.1.8 2.22l-.02 3.23c0 .32.22.69.82.57A11.8 11.8 0 0 0 12 .5Z"
+        />
+      </symbol>
+    </svg>
+    <a class="skip button" href="#main">Skip to content</a>
+    <header class="top">
+      <div class="wrap top-inner">
+        <a class="brand" href="#/"><img src="mark.svg" width="34" height="34" alt="" />TrialProof</a>
+        <nav id="nav" aria-label="Primary">
+          <a href="#how">How it works</a>
+          <a href="#/evaluation" data-nav="evaluation">Benchmark</a>
+          <a href="#/local" data-nav="local">Run locally</a>
+          <a class="mobile-repo" href="https://github.com/0xNoramiya/trialproof"
+            >GitHub <svg class="icon"><use href="#out" /></svg
+          ></a>
+        </nav>
+        <div class="top-actions">
+          <a class="repo" href="https://github.com/0xNoramiya/trialproof"
+            ><svg class="icon"><use href="#github" /></svg>GitHub</a
+          >
+          <a class="button" href="#/check" id="open-demo"
+            >Open demo <svg class="icon"><use href="#out" /></svg
+          ></a>
+          <button class="menu" aria-label="Navigation menu" aria-expanded="false" aria-controls="nav">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M2 8h20M2 16h20" /></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+    <main id="main" tabindex="-1">
+      <div id="landing">
+        <section class="hero" aria-labelledby="headline">
+          <div class="wrap hero-inner">
+            <div class="intro">
+              <p class="eyebrow">
+                <svg class="icon"><use href="#wave" /></svg>Clinical evidence verification
+              </p>
+              <h1 id="headline">Verify clinical claims<br /><em>at the source.</em></h1>
+              <p class="pitch">
+                TrialProof traces each claim to the exact rows in clinical trial records so your team can catch
+                discrepancies before sign-off.
+              </p>
+              <div class="buttons">
+                <a class="button" href="#/check/1adc970c-d433-44d0-aa09-d3834986f7a2" data-example
+                  >Review a claim <svg class="icon"><use href="#right" /></svg
+                ></a>
+                <a class="button outline" href="#how"
+                  ><svg class="icon"><use href="#play" /></svg>Walkthrough</a
+                >
+              </div>
+              <p class="caption">Recorded demo &nbsp;·&nbsp; NLI4CT 2023 snapshot</p>
+            </div>
+            <div class="figure" role="group" aria-label="Explore the three stages of a recorded check">
+              <picture>
+                <source media="(max-width: 760px)" srcset="cell-small.webp" />
+                <img src="cell.webp" width="1254" height="1254" loading="lazy" alt="" fetchpriority="high" />
+              </picture>
+              <svg class="guides" viewBox="0 0 640 640" aria-hidden="true">
+                <g stroke-dasharray="3 5" opacity=".52">
+                  <circle cx="320" cy="320" r="297" />
+                  <path d="M320 0v640M0 320h640" />
+                </g>
+                <path opacity=".6" d="M18 69h12m-6-6v12M610 69h12m-6-6v12M18 571h12m-6-6v12M610 571h12m-6-6v12" />
+                <g class="leaders">
+                  <path d="M107 135H171L245 209M559 263H506L433 336M124 512H180L256 436" />
+                  <g class="targets">
+                    <circle cx="245" cy="209" r="14" />
+                    <circle cx="433" cy="336" r="14" />
+                    <circle cx="256" cy="436" r="14" />
+                  </g>
+                  <g class="pins">
+                    <circle cx="245" cy="209" r="6" />
+                    <circle cx="433" cy="336" r="6" />
+                    <circle cx="256" cy="436" r="6" />
+                  </g>
+                </g>
+              </svg>
+              <a aria-label="Claim — isolate the claim" class="probe claim" href="#how" data-step="0"
+                ><svg class="icon"><use href="#source" /></svg>Claim</a
+              >
+              <a aria-label="Evidence — trace both trial arms" class="probe path" href="#how" data-step="1"
+                ><svg class="icon"><use href="#nodes" /></svg>Evidence</a
+              >
+              <a aria-label="Verdict — review the calculation" class="probe verdict" href="#how" data-step="2"
+                ><svg class="icon"><use href="#check" /></svg>Verdict</a
+              >
+            </div>
           </div>
-          <p class="caption">Recorded demo &nbsp;·&nbsp; NLI4CT 2023 snapshot</p>
-        </div>
-        <div class="figure" role="group" aria-label="Explore the three stages of a recorded check">
-          <img src="cell.webp" width="1254" height="1254" alt="" fetchpriority="high">
-          <svg class="guides" viewBox="0 0 640 640" aria-hidden="true">
-            <g stroke-dasharray="3 5" opacity=".52">
-              <circle cx="320" cy="320" r="297"/>
-              <path d="M320 0v640M0 320h640"/>
-            </g>
-            <path opacity=".6" d="M18 69h12m-6-6v12M610 69h12m-6-6v12M18 571h12m-6-6v12M610 571h12m-6-6v12"/>
-            <g class="leaders">
-              <path d="M107 135H171L245 209M559 263H506L433 336M124 512H180L256 436"/>
-              <g class="targets">
-                <circle cx="245" cy="209" r="14"/><circle cx="433" cy="336" r="14"/><circle cx="256" cy="436" r="14"/>
-              </g>
-              <g class="pins"><circle cx="245" cy="209" r="6"/><circle cx="433" cy="336" r="6"/><circle cx="256" cy="436" r="6"/></g>
-            </g>
-          </svg>
-          <a class="probe claim" href="#how" data-step="0"><svg class="icon"><use href="#source"/></svg>Claim</a>
-          <a class="probe path" href="#how" data-step="1"><svg class="icon"><use href="#nodes"/></svg>Evidence</a>
-          <a class="probe verdict" href="#how" data-step="2"><svg class="icon"><use href="#check"/></svg>Verdict</a>
-        </div>
-      </div>
-    </section>
+        </section>
 
-    <section class="numbers" aria-label="Dataset and demo scope">
-      <dl class="wrap">
-        <div>
-          <svg viewBox="0 0 48 48"><path class="wash" d="M5 18v13a19 8 0 0 0 38 0V18a19 8 0 0 1-38 0"/><ellipse cx="24" cy="10" rx="19" ry="7"/><path d="M5 10v27c0 9 38 9 38 0V10M5 19c0 9 38 9 38 0M5 28c0 9 38 9 38 0"/></svg>
-          <dt>Trial records</dt><dd>999</dd>
-        </div>
-        <div>
-          <svg viewBox="0 0 48 48"><path class="wash" d="M12 10h25v28H12z"/><path d="M33 34v10H5V14h10m-5 4v-9h5m13 30h10v-5M15 4h27v30H15zM21 13h15m-15 6h15m-15 6h9"/></svg>
-          <dt>NLI4CT claims</dt><dd>2,400</dd>
-        </div>
-        <div>
-          <svg viewBox="0 0 48 48"><path class="wash" d="m24 4 18 10v20L24 44 6 34V14z"/><path d="m24 4 18 10v20L24 44 6 34V14ZM6 14l18 10 18-10M24 24v20"/><g fill="var(--tint)"><circle cx="24" cy="24" r="4"/><circle cx="6" cy="14" r="4"/><circle cx="42" cy="14" r="4"/><circle cx="24" cy="43" r="4"/></g></svg>
-          <dt>Retrieval methods</dt><dd>4</dd>
-        </div>
-        <div>
-          <svg viewBox="0 0 48 48"><circle class="wash" cx="24" cy="24" r="16"/><circle cx="24" cy="24" r="14"/><path d="m18 24 4 4 9-9M3 15V4h11M34 4h11v11M3 33v11h11m20 0h11V33"/></svg>
-          <dt>Recorded checks</dt><dd id="check-total">34</dd>
-        </div>
-      </dl>
-    </section>
+        <section class="numbers" aria-label="Dataset and demo scope">
+          <ul class="wrap">
+            <li>
+              <svg aria-hidden="true" viewBox="0 0 48 48">
+                <path class="wash" d="M5 18v13a19 8 0 0 0 38 0V18a19 8 0 0 1-38 0" />
+                <ellipse cx="24" cy="10" rx="19" ry="7" />
+                <path d="M5 10v27c0 9 38 9 38 0V10M5 19c0 9 38 9 38 0M5 28c0 9 38 9 38 0" />
+              </svg>
+              <span>Trial records</span><strong>999</strong>
+            </li>
+            <li>
+              <svg aria-hidden="true" viewBox="0 0 48 48">
+                <path class="wash" d="M12 10h25v28H12z" />
+                <path d="M33 34v10H5V14h10m-5 4v-9h5m13 30h10v-5M15 4h27v30H15zM21 13h15m-15 6h15m-15 6h9" />
+              </svg>
+              <span>NLI4CT claims</span><strong>2,400</strong>
+            </li>
+            <li>
+              <svg aria-hidden="true" viewBox="0 0 48 48">
+                <path class="wash" d="m24 4 18 10v20L24 44 6 34V14z" />
+                <path d="m24 4 18 10v20L24 44 6 34V14ZM6 14l18 10 18-10M24 24v20" />
+                <g fill="var(--tint)">
+                  <circle cx="24" cy="24" r="4" />
+                  <circle cx="6" cy="14" r="4" />
+                  <circle cx="42" cy="14" r="4" />
+                  <circle cx="24" cy="43" r="4" />
+                </g>
+              </svg>
+              <span>Retrieval methods</span><strong id="method-total">4</strong>
+            </li>
+            <li>
+              <svg aria-hidden="true" viewBox="0 0 48 48">
+                <circle class="wash" cx="24" cy="24" r="16" />
+                <circle cx="24" cy="24" r="14" />
+                <path d="m18 24 4 4 9-9M3 15V4h11M34 4h11v11M3 33v11h11m20 0h11V33" />
+              </svg>
+              <span>Recorded checks</span><strong id="check-total">34</strong>
+            </li>
+          </ul>
+        </section>
 
-    <section id="how" class="wrap block" tabindex="-1" aria-labelledby="how-heading">
-      <p class="eyebrow"><svg class="icon"><use href="#nodes"/></svg>How it works</p>
-      <h2 id="how-heading">What does the trial <em>actually say?</em></h2>
-      <div class="walkthrough">
-        <div class="chapters" role="group" aria-label="Walkthrough stage">
-          <button aria-pressed="true" aria-controls="example"><span>01</span>Isolate the claim</button>
-          <button aria-pressed="false" aria-controls="example"><span>02</span>Trace the evidence</button>
-          <button aria-pressed="false" aria-controls="example"><span>03</span>Review the verdict</button>
-        </div>
-        <div class="paper">
-          <div class="paper-head"><span>Recorded example</span><span>NCT00066573 &nbsp;/&nbsp; Results</span></div>
-          <div id="example" aria-live="polite"></div>
-        </div>
-      </div>
-    </section>
+        <section id="how" class="wrap block" tabindex="-1" aria-labelledby="how-heading">
+          <p class="eyebrow">
+            <svg class="icon"><use href="#nodes" /></svg>How it works
+          </p>
+          <h2 id="how-heading">What does the trial <em>actually say?</em></h2>
+          <div class="walkthrough">
+            <div class="chapters" role="group" aria-label="Walkthrough stage">
+              <button aria-pressed="true" aria-controls="example"><span>01</span>Isolate the claim</button>
+              <button aria-pressed="false" aria-controls="example"><span>02</span>Trace the evidence</button>
+              <button aria-pressed="false" aria-controls="example"><span>03</span>Review the verdict</button>
+            </div>
+            <div class="paper">
+              <div class="paper-head">
+                <span>Recorded example</span><span>NCT00066573 &nbsp;/&nbsp; Results</span>
+              </div>
+              <div id="example" aria-live="polite" aria-atomic="true"></div>
+            </div>
+          </div>
+        </section>
 
-    <section class="study" aria-labelledby="study-heading">
-      <div class="wrap block">
-        <div>
-          <p class="eyebrow"><svg class="icon"><use href="#wave"/></svg>Development benchmark</p>
-          <h2 id="study-heading">Inspect the wins.<br><em>And the misses.</em></h2>
-          <p>We gave four retrieval methods the same claims and the same verifier. See where a graph of trial relationships changed the answer, and where it led the verifier astray.</p>
-          <a class="button" href="#/evaluation">Explore benchmark <svg class="icon"><use href="#right"/></svg></a>
-        </div>
-        <div id="paired"></div>
+        <section class="study" aria-labelledby="study-heading">
+          <div class="wrap block">
+            <div>
+              <p class="eyebrow">
+                <svg class="icon"><use href="#wave" /></svg>Development benchmark
+              </p>
+              <h2 id="study-heading">Inspect the wins.<br /><em>And the misses.</em></h2>
+              <p>
+                We gave four retrieval methods the same claims and the same verifier. Compare the answers with and
+                without the links between a result, its cohort and its source rows.
+              </p>
+              <a class="button" href="#/evaluation"
+                >Explore benchmark <svg class="icon"><use href="#right" /></svg
+              ></a>
+            </div>
+            <div id="paired"></div>
+          </div>
+        </section>
+        <section class="wrap block close">
+          <div>
+            <p class="eyebrow">
+              <svg class="icon"><use href="#source" /></svg>Evidence review
+            </p>
+            <h2>A note your reviewer <em>can check.</em></h2>
+            <p>
+              Before a figure goes into a slide deck or evidence table, hand off the original claim, source rows and
+              unresolved questions in one Markdown file.
+            </p>
+            <a class="button" href="#/check"
+              >Browse recorded checks <svg class="icon"><use href="#right" /></svg
+            ></a>
+          </div>
+          <div id="handoff"></div>
+        </section>
       </div>
-    </section>
-    <section class="wrap block close">
-      <div>
-        <p class="eyebrow"><svg class="icon"><use href="#source"/></svg>Evidence review</p>
-        <h2>Bring the source <em>to sign-off.</em></h2>
-        <p>Open a recorded check, inspect the cited rows and export a Markdown note with the calculation and any unresolved questions.</p>
+      <div id="workspace" hidden></div>
+      <noscript>Enable JavaScript to explore recorded checks and benchmark results.</noscript>
+    </main>
+    <footer>
+      <div class="wrap">
+        <a href="#/" class="brand"><img src="mark.svg" width="26" height="26" alt="" />TrialProof</a>
+        <p>
+          Research review aid requiring human sign-off. Not for treatment decisions. Do not enter patient
+          information. Hosted checks replay recorded runs on the
+          <a href="https://github.com/ai-systems/nli4ct">NLI4CT 2023</a> breast cancer trial snapshot.
+        </p>
+        <a href="#/local"
+          >Methods &amp; limits <svg class="icon"><use href="#right" /></svg
+        ></a>
       </div>
-      <a class="button" href="#/check">Browse recorded checks <svg class="icon"><use href="#right"/></svg></a>
-    </section>
-  </div>
-  <div id="workspace" hidden></div>
-  <noscript>Enable JavaScript to explore recorded checks and benchmark results.</noscript>
-</main>
-<footer>
-  <div class="wrap">
-    <a href="#/" class="brand"><img src="mark.svg" width="26" height="26" alt="">TrialProof</a>
-    <p>Research review aid requiring human sign-off. Not for treatment decisions. Do not enter patient information. Hosted checks replay recorded runs on the <a href="https://github.com/ai-systems/nli4ct">NLI4CT 2023</a> breast cancer trial snapshot.</p>
-    <a href="#/local">Methods &amp; limits <svg class="icon"><use href="#right"/></svg></a>
-  </div>
-</footer>
-<div class="toast" id="toast" role="status"></div>
-</body>
+    </footer>
+    <div class="toast" id="toast" role="status"></div>
+  </body>
 </html>
