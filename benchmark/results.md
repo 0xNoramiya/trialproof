@@ -1,7 +1,8 @@
 # Results and the runs behind them
 
-Status on 15 December 2026: **no official test-split result exists.** The frozen evaluation (`make eval`)
-has not run. Nothing below is a test-set claim. On the full 200-claim dev split the graph arm answered
+Status on 15 December 2026: **no official test-split result exists.** The configuration is frozen
+(`configs/frozen.json`, selected on dev only), and the test run is the single command `make eval`. That run has
+not been started: the freeze's own forecast is about 6.5 hours for 2,000 verifier calls. Nothing below is a test-set claim. On the full 200-claim dev split the graph arm answered
 4 points more claims correctly than vector RAG with the same verifier, but the paired interval includes
 zero and the official NLI F1 is lower, so no graph advantage has been established.
 
