@@ -2,7 +2,9 @@
 
 A citation tells a reviewer which record to open. TrialProof checks whether the number belongs to the cited arm, outcome and time. The input is one claim and one or two named sections in the 2023 NLI4CT snapshot. The output is a source-backed review for a human to sign off. Do not use it to make treatment decisions or enter patient information.
 
-[Progress and measured results](STATUS.md) · [Implementation brief](TRIALPROOF.md)
+**[Open the review explorer](https://trialproof.vercel.app)** · [Benchmark harness](benchmark/README.md) · [Runs behind each number](benchmark/results.md) · [Progress log](STATUS.md) · [Implementation brief](TRIALPROOF.md) · MIT license
+
+The explorer is the product in replay mode. It shows stored reviews of real dev claims: the claim, each arm's verdict, the HydraDB path the graph arm followed, the exact cited source rows with their original indices, and a copyable evidence note. Checking a new claim live needs the local HydraDB node and verifier (see below), so the public site only replays runs that were recorded.
 
 ## Current evidence
 
