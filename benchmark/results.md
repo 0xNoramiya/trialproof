@@ -1,14 +1,44 @@
 # Results and the runs behind them
 
 Status on 15 December 2026: **no official test-split result exists.** The frozen evaluation (`make eval`)
-has not run. Nothing below is a test-set claim, and no graph advantage over vector RAG has been
-established.
+has not run. Nothing below is a test-set claim. On a 32-claim dev sample the graph arm answered more
+claims correctly than vector RAG, but the paired interval includes zero, so no graph advantage has
+been established.
+
+## Dev, 32-claim stratified paired comparison
+
+Run `tp-ab267e6d201541b7a121e5b4270994d2-w1k8`, width 1, top-k 8, evidence ceiling 2,048 tokens, graph depth 4,
+cap 256. Same claims, same seeds for V and G, same verifier, same checks. Replay
+`runs/replay-3d44e13ba54b41adabe94f9178f40c76` reproduced `metrics.json` byte for byte.
+
+| Arm | Correct / 32 | Accuracy | Evidence micro-F1 | Retrieval recall | Official NLI F1 | p50 s | p95 s | API USD / question |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| V, dense RAG | 13 | 40.6% | 0.480 | 1.000 | 0.487 | 3.8 | 29.6 | 0 |
+| **G, SelfGraph → HydraDB** | **17** | **53.1%** | **0.599** | 1.000 | 0.444 | 9.0 | 44.9 | 0 |
+| F, full section | 13 | 40.6% | 0.480 | 1.000 | 0.487 | 2.4 | 20.2 | 0 |
+| A, flat facts (no adjacency) | 12 | 37.5% | 0.585 | 1.000 | 0.375 | 5.1 | 22.4 | 0 |
+
+- **G vs V:** +12.5 percentage points (G alone right on 9 claims, V alone on 5; both right 8, both wrong 10).
+  Paired 95% interval −7.7 to +32.3 from 21 trial clusters (10,000 draws, seed 42). **Not significant.**
+- **G vs A:** +5 correct. On this sample, following stored edges did better than the same flat facts without adjacency.
+- **V equals F** on this sample: the sections are short, so V's window auto-expands to the full scope and both
+  arms received identical evidence. G's gain therefore comes from the structured bindings (arm, endpoint, time,
+  value) that traversal adds, not from recalling more rows: recall is 1.0 for every arm.
+- **Official NLI F1 is lower for G** (0.444 vs 0.487): G predicts Entailment less often. The organizer metric treats
+  every non-Entailment answer as negative.
+- **Latency:** G is slower (p50 9.0 s vs 3.8 s) because of the Bolt connection and graph reads. The p95 values include
+  the 22 earlier terminals served by the CPU verifier (about 27 s each).
+- **Cost:** a local model, so USD 0 in API charges for every arm. Hardware time is not priced. Indexing took 574 s for
+  the graph (400 sections, 4,707 facts, 6,596 of 6,654 rows bound), 120 s for the dense index and 306 s for the flat-fact index.
+
+## All runs
 
 | Run | Split | What it is | Status | Recompute |
 |---|---|---|---|---|
 | `tp-d1d2670fec904442821585ed248d956a-fixtures` | dev | Two hand-checked development claims, all arms, parser v4 | Complete | `make replay RUN=tp-d1d2670fec904442821585ed248d956a-fixtures` |
 | `tp-fae6e1b48b7d4f1cb99824dde428b035` | dev | Stratified 32-claim paired comparison, four arms (CPU verifier) | Interrupted after 22 of 128 predictions | Parent of the resumed run |
-| `tp-ab267e6d201541b7a121e5b4270994d2` | dev | Resume of the batch above: reuses the 22 terminals, finishes the rest | Running (GPU verifier, same build and weights) | Updated when finished |
+| `tp-ab267e6d201541b7a121e5b4270994d2` | dev | Resume of the batch above: reuses the 22 terminals, finishes the other 106 | Complete; scored child `-w1k8` | `make replay RUN=tp-ab267e6d201541b7a121e5b4270994d2-w1k8` |
+| `tp-4d150cb5398642b48a33cc5c9d223570` | dev | Setting sweep: widths 1/3 × top-k 8/32 for V and G on the same 32 claims | Running | Selection follows on full dev |
 
 Two-claim fixture diagnostic (not a benchmark estimate):
 

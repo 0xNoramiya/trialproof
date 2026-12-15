@@ -8,16 +8,17 @@ The explorer is the product in replay mode. It shows stored reviews of real dev 
 
 ## Current evidence
 
-The archive audit and real SelfGraph → HydraDB gate passed. A two-claim development rehearsal is complete. Both systems got the 13.2% claim right and disagreed with the official answer for the regimen claim. This is a diagnostic sample of two. The stratified comparison and full dev selection are in progress. No official test result is available.
+The archive audit and the real SelfGraph → HydraDB gate passed. A 32-claim stratified **dev** comparison is complete and replays byte for byte. No official test-split result exists yet: the frozen `make eval` has not run.
 
-| Diagnostic | Dense V | Graph G |
-|---|---:|---:|
-| Correct / expected | 1 / 2 | 1 / 2 |
-| Cited TP / FP / FN | 31 / 0 / 0 | 31 / 0 / 0 |
-| Evidence micro-F1 | 1.0000 | 1.0000 |
-| Retrieval recall | 1.0000 | 1.0000 |
+| Dev, 32 claims, paired | Dense V | Graph G | Full section F | Flat facts A |
+|---|---:|---:|---:|---:|
+| Correct | 13 / 32 | **17 / 32** | 13 / 32 | 12 / 32 |
+| Evidence micro-F1 | 0.480 | **0.599** | 0.480 | 0.585 |
+| Official NLI F1 | 0.487 | 0.444 | 0.487 | 0.375 |
+| p50 latency | 3.8 s | 9.0 s | 2.4 s | 5.1 s |
+| API cost per question | USD 0 | USD 0 | USD 0 | USD 0 |
 
-The [latest fixture replay](runs/replay-f5db135655944e968d6516cf260aa2a3/report.md) matched the scored predictions. Including cohort descriptions and treatment qualifiers improved evidence F1 from 0.8929 to 1.0000 on these two development fixtures. Both systems received the same deterministic checks. These figures do not establish a graph advantage.
+G minus V is +12.5 points (95% paired interval −7.7 to +32.3), so it is **not significant** on 32 claims. G cites the right rows more often, and following edges beat the same facts without adjacency (A). G scores lower than V on the official binary NLI F1. V and F received identical evidence on this sample because short sections expand to the full scope. Details, caveats and every run ID are in [benchmark/results.md](benchmark/results.md).
 
 For the first example, Results rows 10 and 17 of NCT00066573 give 88% and 89%. The absolute difference is one percentage point. The intervals 87–89 and 88–90 are separate. No clinical superiority or significance follows from the displayed difference. In NCT01998906, the first intervention describes cycles 1–17. The second lists 1–10. The official dev key says Entailment for the 17-cycle claim about both cohorts. TrialProof's forced comparison scored a loss. The review layer flags the unconfirmed later cycles. Missing documentation does not prove that later cycles never occurred.
 
