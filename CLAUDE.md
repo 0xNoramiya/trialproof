@@ -8,7 +8,7 @@ TrialProof checks whether a number cited for a clinical-trial claim belongs to t
 
 Read these before changing code:
 - `TRIALPROOF.md` is the acceptance contract. Section 8 lists the invariants the tests must hold and section 10 sets the milestone order.
-- `HANDOVER.md` (untracked) describes the current state, the paused recovery checkpoint and the remaining milestones. It supersedes the older activity entries in `STATUS.md`.
+- `HANDOVER.md` describes the recovery checkpoint and the remaining milestones. Its top note gives the latest state, and it supersedes the older activity entries in `STATUS.md`.
 - `STATUS.md` is the measured progress log. Append new commands, measurements, failures, costs and next steps to it as work proceeds.
 
 ## Commands
@@ -61,4 +61,4 @@ The pipeline goes archive → immutable public snapshot → graph and dense inde
 - Run only one verifier at a time, because the model has a single slot. Do not start a second benchmark job alongside an active one. Do not change tuned code underneath a live job.
 - Report results honestly. Keep losses and regressions visible, do not infer significance from small samples, and treat missing evidence as unknown, not as proof of absence.
 - Ports in use: 18789 (llama.cpp), 17689/19092 (eval), 17686/19089 (smoke), 17687/19090 (gate). Also reserve 17688/19091.
-- The project is currently paused by the owner, as `HANDOVER.md` records. Do not launch dev, eval or resume jobs without the owner's authorization. Do not message anyone, upload or publish without explicit authorization.
+- Do not launch dev, eval or resume jobs without the owner's authorization. Do not message anyone, upload or publish without explicit authorization. The GPU verifier path is documented in `benchmark/README.md`.
