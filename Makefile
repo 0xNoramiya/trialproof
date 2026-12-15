@@ -48,8 +48,9 @@ resume-dev: models
 	$(PYTHON) -u -c 'from trialproof.eval.pipeline import dev; import sys; dev(sys.argv[1])' "$(RUN)"
 
 .PHONY: site deploy-site
-SITE_RUNS ?= tp-d1d2670fec904442821585ed248d956a-fixtures tp-fae6e1b48b7d4f1cb99824dde428b035
+SITE_RUNS ?= tp-d1d2670fec904442821585ed248d956a-fixtures tp-ab267e6d201541b7a121e5b4270994d2
+SITE_NOTE ?= tp-ab267e6d201541b7a121e5b4270994d2=The first 22 predictions (reused from tp-fae6e1b48b7d4f1cb99824dde428b035) were recorded with the CPU verifier; the remaining predictions ran on a GPU with the same llama.cpp build and model weights. The manifest provider field reads "loopback CPU" for the whole run.
 site:
-	$(PYTHON) -m trialproof.web.export --out site $(SITE_RUNS)
+	$(PYTHON) -m trialproof.web.export --out site --note '$(SITE_NOTE)' $(SITE_RUNS)
 deploy-site: site
 	cd site && vercel deploy --prod --yes

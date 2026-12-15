@@ -3,9 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>TrialProof review explorer</title>
-<meta name="description" content="Replay of stored TrialProof reviews on the NLI4CT 2023 dev split: does each cited number belong to the cited arm, outcome and time?">
-<meta name="robots" content="index,follow">
+<title>TrialProof: check a clinical-trial claim against its source</title>
+<meta name="description" content="Check whether a number in a clinical-trial claim belongs to the cited arm, outcome and time. Hosted demo replays checks recorded on the NLI4CT 2023 dev snapshot.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Public+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
@@ -15,18 +14,18 @@
 <a class="skip" href="#main">Skip to content</a>
 <header class="top">
   <div class="top-inner">
-    <a class="brand" href="#/">TrialProof <span class="brand-sub">review explorer</span></a>
+    <a class="brand" href="#/"><span class="brand-mark" aria-hidden="true"></span>TrialProof</a>
+    <span class="brand-tag">Check a clinical-trial claim against its source</span>
     <nav class="nav" aria-label="Primary">
-      <a href="#/" data-nav="claims">Claims</a>
-      <a href="#/benchmark" data-nav="benchmark">Benchmark</a>
-      <a href="#/about" data-nav="about">Run it live</a>
+      <a href="#/" data-nav="check">Check</a>
+      <a href="#/evaluation" data-nav="evaluation">Evaluation</a>
+      <a href="#/local" data-nav="local">Run locally</a>
     </nav>
-    <div class="mode" id="mode" aria-live="polite"></div>
   </div>
 </header>
 <main id="main" tabindex="-1"></main>
 <footer class="foot">
-  <p>Research review aid. Not for treatment decisions. Public NLI4CT 2023 trial records only; no patient data. Every verdict, row and number on this site is read from a stored run artifact.</p>
+  <p>Research review aid that needs human signoff. Not for treatment decisions. Public NLI4CT 2023 trial records only; do not enter patient information. This hosted demo replays checks recorded by the local engine; it never generates a verdict in the browser.</p>
 </footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="app.js"></script>

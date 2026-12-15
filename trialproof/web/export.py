@@ -116,6 +116,56 @@ def short(node):
     return kind, h[:10]
 
 
+def clip(text, n=48):
+    text = " ".join(str(text).split())
+    return text if len(text) <= n else text[: n - 1] + "\u2026"
+
+
+def node_label(kind, fields, trial, section):
+    """Readable label taken only from the stored binding's own fields; else the typed hash."""
+    f = {k: ", ".join(map(str, v)) if isinstance(v, list) else ("" if v is None else str(v)) for k, v in (fields or {}).items()}
+    if kind == "section":
+        return f"{trial} {section}"
+    if kind == "group":
+        return clip(f.get("arm") or f.get("heading") or "")
+    if kind == "observation":
+        if f.get("estimate"):
+            val = f["estimate"] + (" " + f["unit"] if f.get("unit") else "")
+            if f.get("lower") and f.get("upper"):
+                val += f" ({f['lower']} to {f['upper']})"
+            return clip(val, 60)
+        if f.get("count") and f.get("denominator"):
+            return f"{f['count']}/{f['denominator']}" + (f" ({f['rate']}%)" if f.get("rate") else "")
+        return ""
+    if kind == "event":
+        return clip(f.get("event", ""))
+    if kind == "endpoint":
+        return clip(f.get("endpoint", ""))
+    if kind == "timepoint":
+        return clip(f.get("time", ""))
+    if kind == "regimen":
+        return clip(f.get("heading", ""))
+    if kind == "phase":
+        return clip(" ".join(x for x in (f.get("phase", ""), f.get("route", "")) if x))
+    if kind == "criterion":
+        return clip(f.get("rule", ""), 60)
+    return ""
+
+
+def path_nodes(chain, binding, trial, section):
+    seq = []
+    for e in chain:
+        if "missing_edge" in e:
+            continue
+        if not seq:
+            seq.append({"kind": e["from"][0], "hash": e["from"][1]})
+        seq.append({"kind": e["to"][0], "hash": e["to"][1], "rel": e["rel"]})
+    fields = binding.get("fields", {})
+    for n in seq:
+        n["label"] = node_label(n["kind"], fields, trial, section)
+    return seq
+
+
 def export_arm(uid, arm, record, trace_ok, question, snap):
     roles = {"Primary": question["Primary_id"]}
     if question.get("Secondary_id"):
@@ -232,6 +282,7 @@ def export_arm(uid, arm, record, trace_ok, question, snap):
             items.append(
                 {
                     "binding": path.get("binding"),
+                    "nodes": path_nodes(chain, (record.get("bindings") or {}).get(path.get("binding"), {}), roles.get(role), section),
                     "chain": chain,
                     "evidence": evidence,
                     "rows": [locate(k) for k in path.get("rows", [])],
@@ -303,6 +354,30 @@ def export_predictions(run_id, manifest, folder, snap, expected_ids, arms):
     return claims, counts
 
 
+def identical_arms(claims, arms):
+    """Arm pairs whose labels and cited rows match on every claim both answered."""
+    pairs = []
+    for i, a in enumerate(arms):
+        for b in arms[i + 1 :]:
+            both = [c for c in claims if a in c["arms"] and b in c["arms"]]
+            if both and all(
+                c["arms"][a]["label"] == c["arms"][b]["label"] and c["arms"][a]["cited"] == c["arms"][b]["cited"]
+                for c in both
+            ):
+                pairs.append({"arms": [a, b], "claims": len(both)})
+    return pairs
+
+
+PRODUCT = {"Entailment": "Supported", "Contradiction": "Contradicted"}
+
+
+def product_verdict(arm):
+    """Reviewer-facing verdict from the graph arm's review decision. Never upgrades a flag."""
+    if not arm or not arm["valid"]:
+        return "Needs review"
+    return PRODUCT.get(arm["review"]["verdict"], "Needs review")
+
+
 def read_report(folder):
     rep = folder / "report"
     if not (rep / "metrics.json").exists():
@@ -363,14 +438,18 @@ def units(run_id):
             yield f"{run_id}/{variant}", manifest, folder, variant, False, None
 
 
-def export(run_ids, out):
+def export(run_ids, out, notes=None):
+    notes = notes or {}
     out = Path(out)
     data = out / "data"
     if data.exists():
         shutil.rmtree(data)
     (data / "runs").mkdir(parents=True)
+    (data / "checks").mkdir()
     index = []
     snaps = {}
+    checks = {}
+    order = 0
     for rid in run_ids:
         for unit_id, manifest, folder, variant, scored, parent in units(rid):
             arch = manifest["archive"]
@@ -418,6 +497,8 @@ def export(run_ids, out):
                 "finished": manifest.get("finished"),
                 "revision": manifest.get("revision"),
                 "runner_revision": manifest.get("runner_revision"),
+                "identical_arms": identical_arms(claims, arms),
+                "operator_notes": list(dict.fromkeys(n for key in (rid, parent, unit_id) for n in notes.get(key, []))),
             }
             snapshot = {
                 "archive_sha256": arch,
@@ -429,24 +510,69 @@ def export(run_ids, out):
                 for s in c["sources"]:
                     key = f"{s['trial']}|{s['section']}"
                     sources[key] = snap.section(s["trial"], s["section"])
+            man = meta(manifest)
+            summaries = []
+            for c in claims:
+                summaries.append(
+                    {
+                        "uid": c["uid"], "statement": c["statement"], "section": c["section"], "type": c["type"],
+                        "primary": c["primary"], "secondary": c["secondary"], "gold": c["gold"]["label"] if c["gold"] else None,
+                        "agreement": c["agreement"], "needs_review": c["needs_review"],
+                        "arms": {a: {"label": x["label"], "correct": x.get("correct"), "review": x["review"]["verdict"],
+                                     "coverage": x["coverage"], "cited": len(x["cited"]), "latency_s": x["latency_s"]}
+                                 for a, x in c["arms"].items()},
+                    }
+                )
+                # One recorded check per claim: the graph arm is the product engine, so a claim
+                # without a G terminal is listed for evaluation only. Prefer scored runs, then
+                # more arms, then the later run given on the command line.
+                if "G" not in c["arms"]:
+                    continue
+                rank = (bool(report and complete), len(c["arms"]), order)
+                if c["uid"] in checks and checks[c["uid"]][0] >= rank:
+                    continue
+                checks[c["uid"]] = (rank, {
+                    **{k: c[k] for k in ("uid", "statement", "type", "section", "primary", "secondary", "gold", "sources", "agreement")},
+                    "engine": "G",
+                    "verdict": product_verdict(c["arms"]["G"]),
+                    "arms": c["arms"],
+                    "source_sections": {f"{s['trial']}|{s['section']}": sources[f"{s['trial']}|{s['section']}"] for s in c["sources"]},
+                    "run": {k: entry[k] for k in ("id", "slug", "split", "purpose", "model", "status_text", "complete", "scored", "started", "finished", "revision", "runner_revision", "resumed_from", "operator_notes")},
+                    "hardware": {k: man.get(k) for k in ("hardware", "cpu", "threads")},
+                    "model": man["model"],
+                    "snapshot": snapshot,
+                    "arm_names": {a: ARM_NAMES[a] for a in arms},
+                })
+            order += 1
             doc = {
                 "run": entry,
-                "manifest": meta(manifest),
+                "manifest": man,
                 "snapshot": snapshot,
                 "arm_names": {a: ARM_NAMES[a] for a in arms},
                 "report": report,
-                "claims": claims,
-                "sources": sources,
+                "claims": summaries,
             }
             (data / "runs" / f"{slug}.json").write_text(json.dumps(doc, ensure_ascii=False, separators=(",", ":")))
             index.append(entry)
             print(f"{unit_id}: {status}; {len(claims)} claims", file=sys.stderr)
+    catalogue = []
+    for uid, (_, chk) in sorted(checks.items()):
+        (data / "checks" / f"{uid}.json").write_text(json.dumps(chk, ensure_ascii=False, separators=(",", ":")))
+        g = chk["arms"]["G"]
+        catalogue.append(
+            {
+                "uid": uid, "statement": chk["statement"], "type": chk["type"], "section": chk["section"],
+                "primary": chk["primary"], "secondary": chk["secondary"], "verdict": chk["verdict"],
+                "run": chk["run"]["id"], "cited": len(g["cited"]),
+            }
+        )
     (data / "index.json").write_text(
         json.dumps(
             {
                 "generated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                 "note": "Replayed from stored run artifacts. Dev split only. No test result.",
                 "runs": index,
+                "checks": catalogue,
             },
             ensure_ascii=False,
             indent=1,
@@ -458,9 +584,22 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--out", default="site")
     p.add_argument("runs", nargs="+")
+    p.add_argument(
+        "--note",
+        action="append",
+        default=[],
+        metavar="RUN_ID=TEXT",
+        help="operator note shown with a run, labelled as not recorded in the manifest",
+    )
     args = p.parse_args(argv)
+    notes = {}
+    for item in args.note:
+        rid, sep, text = item.partition("=")
+        if not sep or not text.strip():
+            sys.exit("--note must be RUN_ID=TEXT")
+        notes.setdefault(rid, []).append(text.strip())
     try:
-        export(args.runs, args.out)
+        export(args.runs, args.out, notes)
     except ExportError as exc:
         sys.exit(f"export failed: {exc}")
 
