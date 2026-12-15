@@ -2,7 +2,7 @@
 
 A citation tells a reviewer which record to open. TrialProof checks whether the number belongs to the cited arm, outcome and time. The input is one claim and one or two named sections in the 2023 NLI4CT snapshot. The output is a source-backed review for a human to sign off. Do not use it to make treatment decisions or enter patient information.
 
-**[Open the TrialProof tool](https://trialproof.vercel.app)** · [Benchmark harness](benchmark/README.md) · [Runs behind each number](benchmark/results.md) · [Progress log](STATUS.md) · [Implementation brief](TRIALPROOF.md) · MIT license
+**[Open the TrialProof tool](https://trialproof.vercel.app)** · [Test-split status](#official-test-split) · [Benchmark harness](benchmark/README.md) · [Runs behind each number](benchmark/results.md) · [Progress log](STATUS.md) · [Implementation brief](TRIALPROOF.md) · MIT license
 
 ## Explore a recorded review
 
@@ -16,11 +16,11 @@ Choose **Walkthrough** to trace a claim about a 13.2% difference to the two five
 
 ![A stored graph path connecting the trial, treatment arm, observation, outcome, time and cited rows](docs/graph-path.png)
 
-The static site replays 34 recorded checks from the 2023 NLI4CT development snapshot. It cannot evaluate a new claim. The [preview guide](docs/site.md) covers mobile, data provenance, running the browser suite and rebuilding the site from local artifacts. For the verification engine, see [local installation](#local-installation).
+The hosted site replays all 200 recorded checks from the full dev-split run, with the 32-claim stratified comparison and the two fixtures as separate reports. It cannot evaluate a new claim, and it never invents a verdict. The live pipeline runs locally. The [preview guide](docs/site.md) covers mobile, data provenance, running the browser suite and rebuilding the site from local artifacts. For the verification engine, see [local installation](#local-installation).
 
 ## Current evidence
 
-The archive audit and the real SelfGraph → HydraDB gate passed. The complete **dev split (all 200 claims)** has been run on all four arms with settings chosen on dev only, and it replays byte for byte. No official test-split result exists yet: the frozen `make eval` has not run.
+The archive audit and the real SelfGraph → HydraDB gate passed. The complete **dev split (all 200 claims)** has been run on all four arms with settings chosen on dev only, and it replays byte for byte. Those settings were then frozen (`configs/frozen.json`, commit `77ddd57`), and the official test split is running under `make eval`. See [Official test split](#official-test-split).
 
 | Dev split, 200 claims, paired | Dense V | Graph G | Full section F | Flat facts A |
 |---|---:|---:|---:|---:|
@@ -34,9 +34,20 @@ G minus V is +4.0 points (95% paired interval −1.5 to +9.5), so it is **not si
 
 For the first example, Results rows 10 and 17 of NCT00066573 give 88% and 89%. The absolute difference is one percentage point. The intervals 87–89 and 88–90 are separate. No clinical superiority or significance follows from the displayed difference. In NCT01998906, the first intervention describes cycles 1–17. The second lists 1–10. The official dev key says Entailment for the 17-cycle claim about both cohorts. TrialProof's forced comparison scored a loss. The review layer flags the unconfirmed later cycles. Missing documentation does not prove that later cycles never occurred.
 
+### Official test split
+
+**Status on 15 December 2026: running. No test numbers are reported yet.** This section gets the test table only after all 2,000 predictions (500 claims × 4 arms) exist, the scorer has run and `make replay` reproduces it.
+
+- `make eval` started from freeze commit `77ddd57` with a GPU-hosted verifier (RTX 5000 Ada; same llama.cpp b13171 build and GGUF checksum; see [benchmark/README.md](benchmark/README.md#optional-gpu-verifier)).
+- The first batch, `tp-30b6a99b574148ccafa9e42bcf93f9e5`, stopped at 1,084/2,000 predictions (0 invalid). The HTTPS proxy in front of the GPU returned one HTTP 520 while the model server stayed healthy. That batch is kept unchanged.
+- The run continued with `make resume RUN=tp-30b6a99b574148ccafa9e42bcf93f9e5`, which copies the completed prefix into the new batch `tp-21427488cb3c4906bd5698fa66b2c88b`. Both batches will be disclosed.
+- No test labels, test claims or partial scores are read before every prediction exists, and no run is chosen by its score.
+
+How long `make eval` takes: about 14 minutes to build the test graph and 16 minutes to build the indexes, then 2,000 verifier calls. Those calls took about 4 hours on one GPU, and a CPU-only machine should expect 12 hours or more. No API keys are needed: HydraDB runs in local Docker, SelfGraph uses the deterministic extractor, and both models are local.
+
 ## Local installation
 
-Use Linux x86-64, Python 3.11–3.13, uv, Git, Make, curl, Bubblewrap with user namespaces and a local Docker daemon. Commands run from the root of a Git checkout. The current environment is Ubuntu 24.04 on WSL, CPython 3.13.15 and uv 0.12.15. Reserve loopback ports 17686–17689, 18789 and 19089–19092. The first run downloads wheels, public data, model artifacts and a container image. Models run on the CPU. No paid service, external chat credentials or CUDA runtime are required.
+Use Linux x86-64, Python 3.11–3.13, uv, Git, Make, curl, Bubblewrap with user namespaces and a local Docker daemon. Commands run from the root of a Git checkout. The current environment is Ubuntu 24.04 on WSL, CPython 3.13.15 and uv 0.12.15. Reserve loopback ports 17686–17689, 18789 and 19089–19092. The first run downloads wheels, public data, model artifacts and a container image. Models run on the CPU by default. No paid service, external chat credentials or CUDA runtime are required. The [optional GPU verifier](benchmark/README.md#optional-gpu-verifier) serves the same llama.cpp build and model weights from a rented GPU to shorten long runs, without changing any hashed inference file.
 
 ```sh
 make setup
