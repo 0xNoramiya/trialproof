@@ -20,17 +20,17 @@ The static site replays 34 recorded checks from the 2023 NLI4CT development snap
 
 ## Current evidence
 
-The archive audit and the real SelfGraph → HydraDB gate passed. A 32-claim stratified **dev** comparison is complete and replays byte for byte. No official test-split result exists yet: the frozen `make eval` has not run.
+The archive audit and the real SelfGraph → HydraDB gate passed. The complete **dev split (all 200 claims)** has been run on all four arms with settings chosen on dev only, and it replays byte for byte. No official test-split result exists yet: the frozen `make eval` has not run.
 
-| Dev, 32 claims, paired | Dense V | Graph G | Full section F | Flat facts A |
+| Dev split, 200 claims, paired | Dense V | Graph G | Full section F | Flat facts A |
 |---|---:|---:|---:|---:|
-| Correct | 13 / 32 | **17 / 32** | 13 / 32 | 12 / 32 |
-| Evidence micro-F1 | 0.480 | **0.599** | 0.480 | 0.585 |
-| Official NLI F1 | 0.487 | 0.444 | 0.487 | 0.375 |
-| p50 latency | 3.8 s | 9.0 s | 2.4 s | 5.1 s |
+| Correct | 96 / 200 | **104 / 200** | 96 / 200 | 96 / 200 |
+| Evidence micro-F1 | 0.511 | 0.541 | 0.508 | **0.561** |
+| Official NLI F1 | **0.556** | 0.442 | 0.548 | 0.480 |
+| p50 / p95 latency | 3.6 / 6.6 s | 10.5 / 48.7 s | 2.3 / 3.8 s | 5.0 / 10.5 s |
 | API cost per question | USD 0 | USD 0 | USD 0 | USD 0 |
 
-G minus V is +12.5 points (95% paired interval −7.7 to +32.3), so it is **not significant** on 32 claims. G cites the right rows more often, and following edges beat the same facts without adjacency (A). G scores lower than V on the official binary NLI F1. V and F received identical evidence on this sample because short sections expand to the full scope. Details, caveats and every run ID are in [benchmark/results.md](benchmark/results.md).
+G minus V is +4.0 points (95% paired interval −1.5 to +9.5), so it is **not significant**. The gain sits in two-trial comparison claims (33/60 vs 26/60) and adverse events (26/52 vs 22/52). G scores clearly lower on the official binary NLI F1 because it predicts Entailment less often, and the flat-fact ablation cites gold rows better than G. On the 32-claim stratified sample G scored 17/32 vs 13/32 at every retrieval setting. Details, caveats and every run ID are in [benchmark/results.md](benchmark/results.md).
 
 For the first example, Results rows 10 and 17 of NCT00066573 give 88% and 89%. The absolute difference is one percentage point. The intervals 87–89 and 88–90 are separate. No clinical superiority or significance follows from the displayed difference. In NCT01998906, the first intervention describes cycles 1–17. The second lists 1–10. The official dev key says Entailment for the 17-cycle claim about both cohorts. TrialProof's forced comparison scored a loss. The review layer flags the unconfirmed later cycles. Missing documentation does not prove that later cycles never occurred.
 

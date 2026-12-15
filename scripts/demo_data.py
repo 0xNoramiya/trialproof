@@ -8,8 +8,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 # Pinned default development export. The index's generation time changes on every make site.
-INDEX = '6b8162fff5db61747da0215791f5f11d6b7e1f3d48cb7108d844645e79867b33'
-BUNDLE = '8c691656ae483567eb0fd1e0e2b4ed139dbc4530c8e912be414b52167bc6cdac'
+INDEX = '24ac9ea99a4464492bd293ebc40f18e8b8d706a31057ecfe6fc1581edc1fccd3'
+BUNDLE = '39e6accfece57de880e4fe8ca7f6e39ab0b6cf8ebf3ae4366a054c35af6c3acb'
 BASE = "https://trialproof.vercel.app/data/"
 
 
