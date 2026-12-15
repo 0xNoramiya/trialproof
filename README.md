@@ -2,7 +2,7 @@
 
 A citation tells a reviewer which record to open. TrialProof checks whether the number belongs to the cited arm, outcome and time. The input is one claim and one or two named sections in the 2023 NLI4CT snapshot. The output is a source-backed review for a human to sign off. Do not use it to make treatment decisions or enter patient information.
 
-**[Open the TrialProof tool](https://trialproof.vercel.app)** · [Test-split status](#official-test-split) · [Benchmark harness](benchmark/README.md) · [Runs behind each number](benchmark/results.md) · [Progress log](STATUS.md) · [Implementation brief](TRIALPROOF.md) · MIT license
+**[Open the TrialProof tool](https://trialproof.vercel.app)** · [Test-split results](#official-test-split) · [Benchmark harness](benchmark/README.md) · [Runs behind each number](benchmark/results.md) · [Progress log](STATUS.md) · [Implementation brief](TRIALPROOF.md) · MIT license
 
 ## Explore a recorded review
 
@@ -20,7 +20,7 @@ The hosted site replays all 200 recorded checks from the full dev-split run, wit
 
 ## Current evidence
 
-The archive audit and the real SelfGraph → HydraDB gate passed. The complete **dev split (all 200 claims)** has been run on all four arms with settings chosen on dev only, and it replays byte for byte. Those settings were then frozen (`configs/frozen.json`, commit `77ddd57`), and the official test split is running under `make eval`. See [Official test split](#official-test-split).
+The archive audit and the real SelfGraph → HydraDB gate passed. The complete **dev split (all 200 claims)** has been run on all four arms with settings chosen on dev only, and it replays byte for byte. Those settings were then frozen (`configs/frozen.json`, commit `77ddd57`) and run once on the official test split with `make eval`. See [Official test split](#official-test-split).
 
 | Dev split, 200 claims, paired | Dense V | Graph G | Full section F | Flat facts A |
 |---|---:|---:|---:|---:|
@@ -36,12 +36,19 @@ For the first example, Results rows 10 and 17 of NCT00066573 give 88% and 89%. T
 
 ### Official test split
 
-**Status on 15 December 2026: running. No test numbers are reported yet.** This section gets the test table only after all 2,000 predictions (500 claims × 4 arms) exist, the scorer has run and `make replay` reproduces it.
+The configuration chosen on dev was frozen (`configs/frozen.json`, commit `77ddd57`) and run once on all 500 official test claims with `make eval`. No test label was read before every prediction existed. The replay reproduces `metrics.json` and `paired.csv` byte for byte.
 
-- `make eval` started from freeze commit `77ddd57` with a GPU-hosted verifier (RTX 5000 Ada; same llama.cpp b13171 build and GGUF checksum; see [benchmark/README.md](benchmark/README.md#optional-gpu-verifier)).
-- The first batch, `tp-30b6a99b574148ccafa9e42bcf93f9e5`, stopped at 1,084/2,000 predictions (0 invalid). The HTTPS proxy in front of the GPU returned one HTTP 520 while the model server stayed healthy. That batch is kept unchanged.
-- The run continued with `make resume RUN=tp-30b6a99b574148ccafa9e42bcf93f9e5`, which copies the completed prefix into the new batch `tp-21427488cb3c4906bd5698fa66b2c88b`. Both batches will be disclosed.
-- No test labels, test claims or partial scores are read before every prediction exists, and no run is chosen by its score.
+| Test split, 500 claims, paired | Dense V | Graph G | Full section F | Flat facts A |
+|---|---:|---:|---:|---:|
+| Correct | 241 / 500 | **249 / 500** | 242 / 500 | 245 / 500 |
+| Evidence micro-F1 | 0.533 | **0.598** | 0.527 | 0.578 |
+| Official NLI F1 | **0.535** | 0.309 | 0.534 | 0.397 |
+| p50 / p95 latency | 3.5 / 5.5 s | 9.2 / 37.0 s | 2.2 / 3.2 s | 5.2 / 8.3 s |
+| API cost per question | USD 0 | USD 0 | USD 0 | USD 0 |
+
+G minus V is **+1.6 points** (95% paired interval −0.9 to +4.8 over 113 trial clusters), so it is **not significant**. The graph cites the gold rows best, and its largest gain is again on two-trial comparison claims (138/271 vs 131/271). It scores far lower on the official NLI F1 (0.309 vs 0.535) because it rarely answers Entailment, and it is slower. On this benchmark the graph has not been shown to beat vector RAG.
+
+The first batch, `tp-30b6a99b574148ccafa9e42bcf93f9e5`, stopped at 1,084/2,000 predictions when the GPU host's HTTPS proxy returned one HTTP 520. It is kept unchanged. `make resume` finished the run as `tp-21427488cb3c4906bd5698fa66b2c88b`, and that is the only test attempt. The verifier ran on a rented RTX 5000 Ada with the same llama.cpp build and GGUF checksum (see [benchmark/README.md](benchmark/README.md#optional-gpu-verifier)), for about USD 2.20 in GPU time.
 
 How long `make eval` takes: about 14 minutes to build the test graph and 16 minutes to build the indexes, then 2,000 verifier calls. Those calls took about 4 hours on one GPU, and a CPU-only machine should expect 12 hours or more. No API keys are needed: HydraDB runs in local Docker, SelfGraph uses the deterministic extractor, and both models are local.
 

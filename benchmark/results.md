@@ -1,10 +1,37 @@
 # Results and the runs behind them
 
-Status on 15 December 2026: **no official test-split result exists.** The configuration is frozen
-(`configs/frozen.json`, selected on dev only), and the test run is the single command `make eval`. That run has
-not been started: the freeze's own forecast is about 6.5 hours for 2,000 verifier calls. Nothing below is a test-set claim. On the full 200-claim dev split the graph arm answered
-4 points more claims correctly than vector RAG with the same verifier, but the paired interval includes
-zero and the official NLI F1 is lower, so no graph advantage has been established.
+Status on 15 December 2026: **the official test split has been run once, with the configuration frozen on dev.**
+On all 500 test claims the graph arm answered 8 more claims correctly than vector RAG with the same verifier
+(249 vs 241, +1.6 points), but the paired interval includes zero and the official NLI F1 is much lower for the graph,
+so no graph advantage has been established. Dev showed the same direction (+4.0 points, also not significant).
+
+## Official test split: all 500 claims (frozen run)
+
+`make eval` from freeze commit `77ddd57` (`configs/frozen.json`, selected on dev only), with a GPU-hosted verifier (RTX 5000 Ada,
+same llama.cpp b13171 build and GGUF checksum). The first batch `tp-30b6a99b574148ccafa9e42bcf93f9e5` stopped at
+1,084/2,000 predictions (0 invalid) because the GPU host's HTTPS proxy returned one HTTP 520. It is kept unchanged.
+`make resume RUN=tp-30b6a99b574148ccafa9e42bcf93f9e5` copied that prefix into `tp-21427488cb3c4906bd5698fa66b2c88b` and
+finished the run (child `tp-21427488cb3c4906bd5698fa66b2c88b-test`). This is the only test attempt, and it was not chosen
+by score. No test label, claim or partial score was read before all 2,000 predictions existed. Replay
+`runs/replay-8e7d3528060a49e5b71662a4a78d576f` reproduced `metrics.json` and `paired.csv` byte for byte.
+
+| Arm | Correct / 500 | Accuracy | Evidence micro-F1 | Retrieval recall | Official NLI F1 | p50 s | p95 s | Invalid | API USD / question |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| V, dense RAG | 241 | 48.2% | 0.533 | 0.971 | **0.535** | 3.5 | 5.5 | 0 | 0 |
+| **G, SelfGraph → HydraDB** | **249** | **49.8%** | **0.598** | 0.978 | 0.309 | 9.2 | 37.0 | 0 | 0 |
+| F, full section | 242 | 48.4% | 0.527 | 1.000 | 0.534 | 2.2 | 3.2 | 0 | 0 |
+| A, flat facts (no adjacency) | 245 | 49.0% | 0.578 | 0.971 | 0.397 | 5.2 | 8.3 | 0 | 0 |
+
+- **G vs V:** +1.6 points (G alone right on 112 claims, V alone on 104; both right 137, both wrong 147). Paired 95%
+  interval −0.9 to +4.8 from 113 trial clusters (10,000 draws, seed 42). **Not significant.**
+- **By slice (G vs V correct):** comparison 138/271 vs 131/271, intervention 73/142 vs 70/142, adverse events 61/120 vs
+  59/120, results 51/106 vs 49/106, eligibility 64/132 vs 63/132, single-trial 111/229 vs 110/229. The gain is again
+  largest on two-trial comparison claims, but every slice is small.
+- **Evidence:** G has the best evidence micro-F1 on test (0.598 vs 0.533 for V and 0.578 for the flat-fact ablation).
+- **Official NLI F1 is much lower for G** (0.309 vs 0.535). G answers Entailment far less often, and the organizer metric
+  counts only the Entailment class. On that metric vector RAG is clearly better.
+- **Latency:** G p50 9.2 s and p95 37.0 s vs V 3.5 s and 5.5 s.
+- **Cost:** USD 0 in API charges for every arm. The test run used about 4.4 GPU-hours at USD 0.49/h (about USD 2.20).
 
 ## Full dev split: all 200 claims (headline)
 
@@ -81,6 +108,8 @@ G gets 17/32 at every setting, so its result does not depend on a tuned retrieva
 | `tp-ab267e6d201541b7a121e5b4270994d2` | dev | Resume of the batch above: reuses the 22 terminals, finishes the other 106 | Complete; scored child `-w1k8` | `make replay RUN=tp-ab267e6d201541b7a121e5b4270994d2-w1k8` |
 | `tp-4d150cb5398642b48a33cc5c9d223570` | dev | Setting sweep: widths 1/3 × top-k 8/32 for V and G on the same 32 claims | Complete; children `-w1k32`, `-w3k8`, `-w3k32` | `make replay RUN=<child>` |
 | `tp-c3abf13392b74864b96257f2c5886b6b` | dev | Full dev: 200 claims × V/G/F/A at w1k8 | Complete; child `-w1k8` with `selection.json` and `forecast.json` | `make replay RUN=tp-c3abf13392b74864b96257f2c5886b6b-w1k8` |
+| `tp-30b6a99b574148ccafa9e42bcf93f9e5` | test | Frozen `make eval` from `77ddd57`, 500 claims × V/G/F/A (GPU verifier) | Interrupted at 1,084 of 2,000 predictions by one HTTP 520 from the GPU proxy | Parent of the resumed run |
+| `tp-21427488cb3c4906bd5698fa66b2c88b` | test | `make resume` of the batch above: reuses its 1,084 terminals, finishes the other 916 | Complete; scored child `-test` | `make replay RUN=tp-21427488cb3c4906bd5698fa66b2c88b-test` |
 
 Two-claim fixture diagnostic (not a benchmark estimate):
 
