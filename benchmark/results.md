@@ -31,6 +31,19 @@ cap 256. Same claims, same seeds for V and G, same verifier, same checks. Replay
 - **Cost:** a local model, so USD 0 in API charges for every arm. Hardware time is not priced. Indexing took 574 s for
   the graph (400 sections, 4,707 facts, 6,596 of 6,654 rows bound), 120 s for the dense index and 306 s for the flat-fact index.
 
+## Dev setting sweep (V and G, same 32 claims)
+
+Windows of 1 or 3 rows × top-k 8 or 32. Settings are chosen on dev only: by V accuracy, then evidence F1, then cost. G reuses V's selected seed setting.
+
+| Setting | Run | V correct | G correct | V evidence F1 | G evidence F1 |
+|---|---|---:|---:|---:|---:|
+| w1k8 | `tp-ab267e6d201541b7a121e5b4270994d2-w1k8` | 13 / 32 | 17 / 32 | 0.480 | 0.599 |
+| w1k32 | `tp-4d150cb5398642b48a33cc5c9d223570-w1k32` | 12 / 32 | 17 / 32 | 0.471 | 0.598 |
+| w3k8 | `tp-4d150cb5398642b48a33cc5c9d223570-w3k8` | 12 / 32 | 17 / 32 | 0.471 | 0.596 |
+| w3k32 | `tp-4d150cb5398642b48a33cc5c9d223570-w3k32` | 12 / 32 | 17 / 32 | 0.471 | 0.595 |
+
+G gets 17/32 at every setting, so its result does not depend on a tuned retrieval width. The selected setting is w1k8, V's best. Full dev (all 200 claims, four arms, w1k8) is running as `tp-c3abf13392b74864b96257f2c5886b6b`.
+
 ## All runs
 
 | Run | Split | What it is | Status | Recompute |
@@ -38,7 +51,8 @@ cap 256. Same claims, same seeds for V and G, same verifier, same checks. Replay
 | `tp-d1d2670fec904442821585ed248d956a-fixtures` | dev | Two hand-checked development claims, all arms, parser v4 | Complete | `make replay RUN=tp-d1d2670fec904442821585ed248d956a-fixtures` |
 | `tp-fae6e1b48b7d4f1cb99824dde428b035` | dev | Stratified 32-claim paired comparison, four arms (CPU verifier) | Interrupted after 22 of 128 predictions | Parent of the resumed run |
 | `tp-ab267e6d201541b7a121e5b4270994d2` | dev | Resume of the batch above: reuses the 22 terminals, finishes the other 106 | Complete; scored child `-w1k8` | `make replay RUN=tp-ab267e6d201541b7a121e5b4270994d2-w1k8` |
-| `tp-4d150cb5398642b48a33cc5c9d223570` | dev | Setting sweep: widths 1/3 × top-k 8/32 for V and G on the same 32 claims | Running | Selection follows on full dev |
+| `tp-4d150cb5398642b48a33cc5c9d223570` | dev | Setting sweep: widths 1/3 × top-k 8/32 for V and G on the same 32 claims | Complete; children `-w1k32`, `-w3k8`, `-w3k32` | `make replay RUN=<child>` |
+| `tp-c3abf13392b74864b96257f2c5886b6b` | dev | Full dev: 200 claims × V/G/F/A at w1k8 | Running | Scored when complete |
 
 Two-claim fixture diagnostic (not a benchmark estimate):
 
