@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TrialProof review explorer</title>
+<meta name="description" content="Replay of stored TrialProof reviews on the NLI4CT 2023 dev split: does each cited number belong to the cited arm, outcome and time?">
+<meta name="robots" content="index,follow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="top-inner">
+    <a class="brand" href="#/">TrialProof <span class="brand-sub">review explorer</span></a>
+    <nav class="nav" aria-label="Primary">
+      <a href="#/" data-nav="claims">Claims</a>
+      <a href="#/benchmark" data-nav="benchmark">Benchmark</a>
+      <a href="#/about" data-nav="about">Run it live</a>
+    </nav>
+    <div class="mode" id="mode" aria-live="polite"></div>
+  </div>
+</header>
+<main id="main" tabindex="-1"></main>
+<footer class="foot">
+  <p>Research review aid. Not for treatment decisions. Public NLI4CT 2023 trial records only; no patient data. Every verdict, row and number on this site is read from a stored run artifact.</p>
+</footer>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="app.js"></script>
+</body>
+</html>
