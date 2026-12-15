@@ -2,9 +2,15 @@
 
 A citation tells a reviewer which record to open. TrialProof checks whether the number belongs to the cited arm, outcome and time. The input is one claim and one or two named sections in the 2023 NLI4CT snapshot. The output is a source-backed review for a human to sign off. Do not use it to make treatment decisions or enter patient information.
 
-**[Open the review explorer](https://trialproof.vercel.app)** · [Benchmark harness](benchmark/README.md) · [Runs behind each number](benchmark/results.md) · [Progress log](STATUS.md) · [Implementation brief](TRIALPROOF.md) · MIT license
+**[Open the TrialProof tool](https://trialproof.vercel.app)** · [Benchmark harness](benchmark/README.md) · [Runs behind each number](benchmark/results.md) · [Progress log](STATUS.md) · [Implementation brief](TRIALPROOF.md) · MIT license
 
-The explorer is the product in replay mode. It shows stored reviews of real dev claims: the claim, each arm's verdict, the HydraDB path the graph arm followed, the exact cited source rows with their original indices, and a copyable evidence note. Checking a new claim live needs the local HydraDB node and verifier (see below), so the public site only replays runs that were recorded.
+TrialProof is a claim checker for clinical-trial evidence. Pick a trial and section, enter a claim, and it returns a verdict grounded in the exact source rows, the HydraDB path that connects the number to its arm, outcome and time point, and an evidence note to copy into a review. Anything it cannot ground is marked **Needs review** for a human.
+
+![A check result: the 13.2% claim is contradicted by the cited rows, which report 88% and 89%](docs/check-result.png)
+
+![The stored HydraDB edges the graph arm followed: trial section to arm, reported value, outcome and time frame](docs/graph-path.png)
+
+The hosted tool replays the 34 checks recorded on the NLI4CT dev snapshot, step by step and with their real counts and timings. It never invents a verdict for a claim it hasn't run. New claims run on the local engine (HydraDB node + verifier), described below.
 
 ## Current evidence
 
